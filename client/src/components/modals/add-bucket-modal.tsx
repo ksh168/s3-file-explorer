@@ -48,7 +48,7 @@ export function AddBucketModal({ isOpen, onOpenChange }: AddBucketModalProps) {
       toast({
         title: "Success",
         description: "Successfully connected to bucket",
-        variant: "success",
+        variant: "default",
       });
       queryClient.invalidateQueries({ queryKey: ["/api/buckets"] });
       onOpenChange(false);
@@ -117,6 +117,7 @@ export function AddBucketModal({ isOpen, onOpenChange }: AddBucketModalProps) {
                     </FormControl>
                     <SelectContent>
                       <SelectItem value="aws">Amazon S3</SelectItem>
+                      <SelectItem value="wasabi">Wasabi</SelectItem>
                       <SelectItem value="digitalocean">DigitalOcean Spaces</SelectItem>
                       <SelectItem value="backblaze">Backblaze B2</SelectItem>
                       <SelectItem value="minio">MinIO</SelectItem>
@@ -136,10 +137,13 @@ export function AddBucketModal({ isOpen, onOpenChange }: AddBucketModalProps) {
                   <FormLabel>Region</FormLabel>
                   <FormControl>
                     <Input 
-                      placeholder="us-east-1" 
+                      placeholder={form.watch("provider") === "wasabi" ? "us-east-1" : "us-east-1"} 
                       {...field} 
                     />
                   </FormControl>
+                  <p className="text-xs text-muted-foreground">
+                    {form.watch("provider") === "wasabi" && "For Wasabi, use the region from your bucket (e.g., us-east-1, eu-central-1)"}
+                  </p>
                   <FormMessage />
                 </FormItem>
               )}
@@ -153,7 +157,11 @@ export function AddBucketModal({ isOpen, onOpenChange }: AddBucketModalProps) {
                   <FormLabel>Endpoint {isAwsProvider && "(Optional)"}</FormLabel>
                   <FormControl>
                     <Input 
-                      placeholder="https://s3.amazonaws.com" 
+                      placeholder={
+                        form.watch("provider") === "wasabi" 
+                          ? "https://s3.wasabisys.com" 
+                          : "https://s3.amazonaws.com"
+                      } 
                       {...field} 
                       value={field.value || ""}
                     />
@@ -161,7 +169,9 @@ export function AddBucketModal({ isOpen, onOpenChange }: AddBucketModalProps) {
                   <p className="text-xs text-muted-foreground">
                     {isAwsProvider 
                       ? "Leave empty for AWS S3." 
-                      : "Required for this provider."}
+                      : form.watch("provider") === "wasabi"
+                        ? "For Wasabi: https://s3.wasabisys.com or https://s3.{region}.wasabisys.com"
+                        : "Required for this provider."}
                   </p>
                   <FormMessage />
                 </FormItem>

@@ -18,7 +18,7 @@ export const buckets = pgTable("buckets", {
 export const insertBucketSchema = createInsertSchema(buckets)
   .omit({ id: true, isActive: true, createdAt: true })
   .extend({
-    provider: z.enum(["aws", "digitalocean", "backblaze", "minio", "other"]),
+    provider: z.enum(["aws", "wasabi", "digitalocean", "backblaze", "minio", "other"]),
     endpoint: z.string().optional(),
   });
 

@@ -13,36 +13,73 @@ export class S3Client {
   private bucket: Bucket;
   
   constructor(bucket: Bucket) {
-    const s3Config: any = {
+    // Special configuration for different providers
+    let s3Config: any = {
       credentials: {
         accessKeyId: bucket.accessKey,
         secretAccessKey: bucket.secretKey,
       }
     };
     
-    // Set region properly - required for AWS, optional for other providers
-    if (bucket.region && bucket.region.trim() !== '') {
-      s3Config.region = bucket.region;
-    } else if (bucket.provider === 'aws') {
-      // Default region for AWS if none provided
-      s3Config.region = 'us-east-1';
-    }
-    
-    // Add endpoint if provided (required for non-AWS providers)
-    if (bucket.endpoint) {
-      s3Config.endpoint = bucket.endpoint;
+    // Provider-specific configurations
+    if (bucket.provider === 'aws') {
+      // AWS requires region
+      s3Config.region = bucket.region && bucket.region.trim() !== '' ? bucket.region : 'us-east-1';
+    } 
+    else if (bucket.provider === 'wasabi') {
+      // Wasabi specific configuration
+      s3Config = {
+        credentials: {
+          accessKeyId: bucket.accessKey,
+          secretAccessKey: bucket.secretKey
+        },
+        endpoint: bucket.endpoint,
+        region: bucket.region || 'us-east-1',
+        forcePathStyle: false, // Wasabi doesn't support path style
+        s3ForcePathStyle: false, // redundant, for older SDK versions
+        signatureVersion: 'v4' // Wasabi supports v4 signatures
+      };
       
-      // For S3-compatible providers that don't use AWS signature
-      if (bucket.provider !== "aws") {
+      console.log("Configuring specifically for Wasabi");
+    }
+    else if (bucket.provider === 'other' || bucket.provider === 'minio' || bucket.provider === 'digitalocean') {
+      // For generic S3-compatible providers
+      if (bucket.region && bucket.region.trim() !== '') {
+        s3Config.region = bucket.region;
+      } else {
+        s3Config.region = 'us-east-1'; // Default region
+      }
+      
+      // Must set endpoint for non-AWS
+      if (bucket.endpoint) {
+        s3Config.endpoint = bucket.endpoint;
         s3Config.forcePathStyle = true;
       }
     }
     
+    // Auto-detect Wasabi even if not explicitly selected
+    if (bucket.endpoint && bucket.endpoint.includes('wasabisys')) {
+      // Wasabi specific configuration
+      s3Config = {
+        credentials: {
+          accessKeyId: bucket.accessKey,
+          secretAccessKey: bucket.secretKey
+        },
+        endpoint: bucket.endpoint,
+        region: bucket.region || 'us-east-1',
+        forcePathStyle: false, // Wasabi doesn't support path style
+        s3ForcePathStyle: false, // redundant, for older SDK versions
+        signatureVersion: 'v4' // Wasabi supports v4 signatures
+      };
+      
+      console.log("Auto-detected Wasabi from endpoint");
+    }
+    
     console.log(`Creating S3 client with config:`, { 
       provider: bucket.provider,
+      endpoint: bucket.endpoint,
       region: s3Config.region,
-      hasEndpoint: !!bucket.endpoint,
-      hasCredentials: !!s3Config.credentials
+      forcePathStyle: !!s3Config.forcePathStyle
     });
     
     this.client = new AwsS3Client(s3Config);
