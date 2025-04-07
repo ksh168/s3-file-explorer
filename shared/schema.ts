@@ -29,7 +29,8 @@ export type Bucket = typeof buckets.$inferSelect;
 export const fileSchema = z.object({
   key: z.string(), // S3 object key
   size: z.number().optional(),
-  lastModified: z.date().optional(),
+  // Allow lastModified to be either a string or a date to handle different formats from S3
+  lastModified: z.union([z.string(), z.date()]).optional(),
   etag: z.string().optional(),
   type: z.string().optional(),
   isFolder: z.boolean().default(false),
