@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { S3Client } from "./s3-client";
+import { WasabiClient } from "./wasabi-client";
 import { insertBucketSchema } from "@shared/schema";
 import multer from "multer";
 import { z } from "zod";
@@ -118,8 +119,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Bucket not found" });
       }
       
-      const s3Client = new S3Client(bucket);
-      const files = await s3Client.listFiles(prefix);
+      let files;
+      // Use the appropriate client based on the provider
+      if (bucket.provider === 'wasabi' || bucket.endpoint?.includes('wasabisys')) {
+        const wasabiClient = new WasabiClient(bucket);
+        files = await wasabiClient.listFiles(prefix);
+      } else {
+        const s3Client = new S3Client(bucket);
+        files = await s3Client.listFiles(prefix);
+      }
       
       res.json(files);
     } catch (error) {
@@ -145,8 +153,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Bucket not found" });
       }
       
-      const s3Client = new S3Client(bucket);
-      const files = await s3Client.searchFiles(query);
+      let files;
+      // Use the appropriate client based on the provider
+      if (bucket.provider === 'wasabi' || bucket.endpoint?.includes('wasabisys')) {
+        const wasabiClient = new WasabiClient(bucket);
+        files = await wasabiClient.searchFiles(query);
+      } else {
+        const s3Client = new S3Client(bucket);
+        files = await s3Client.searchFiles(query);
+      }
       
       res.json(files);
     } catch (error) {
@@ -170,8 +185,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Bucket not found" });
       }
       
-      const s3Client = new S3Client(bucket);
-      await s3Client.createFolder(path);
+      // Use the appropriate client based on the provider
+      if (bucket.provider === 'wasabi' || bucket.endpoint?.includes('wasabisys')) {
+        const wasabiClient = new WasabiClient(bucket);
+        await wasabiClient.createFolder(path);
+      } else {
+        const s3Client = new S3Client(bucket);
+        await s3Client.createFolder(path);
+      }
       
       res.status(201).json({ message: "Folder created successfully" });
     } catch (error) {
@@ -196,8 +217,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Bucket not found" });
       }
       
-      const s3Client = new S3Client(bucket);
-      const uploadResult = await s3Client.uploadFile(file, path);
+      let uploadResult;
+      // Use the appropriate client based on the provider
+      if (bucket.provider === 'wasabi' || bucket.endpoint?.includes('wasabisys')) {
+        const wasabiClient = new WasabiClient(bucket);
+        uploadResult = await wasabiClient.uploadFile(file, path);
+      } else {
+        const s3Client = new S3Client(bucket);
+        uploadResult = await s3Client.uploadFile(file, path);
+      }
       
       res.status(201).json(uploadResult);
     } catch (error) {
@@ -223,8 +251,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Bucket not found" });
       }
       
-      const s3Client = new S3Client(bucket);
-      const fileStream = await s3Client.getFileStream(key);
+      let fileStream;
+      // Use the appropriate client based on the provider
+      if (bucket.provider === 'wasabi' || bucket.endpoint?.includes('wasabisys')) {
+        const wasabiClient = new WasabiClient(bucket);
+        fileStream = await wasabiClient.getFileStream(key);
+      } else {
+        const s3Client = new S3Client(bucket);
+        fileStream = await s3Client.getFileStream(key);
+      }
       
       // Get the file name from the key
       const fileName = key.split('/').pop() || key;
@@ -258,8 +293,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Bucket not found" });
       }
       
-      const s3Client = new S3Client(bucket);
-      const fileStream = await s3Client.getFileStream(key);
+      let fileStream;
+      // Use the appropriate client based on the provider
+      if (bucket.provider === 'wasabi' || bucket.endpoint?.includes('wasabisys')) {
+        const wasabiClient = new WasabiClient(bucket);
+        fileStream = await wasabiClient.getFileStream(key);
+      } else {
+        const s3Client = new S3Client(bucket);
+        fileStream = await s3Client.getFileStream(key);
+      }
       
       // Determine content type based on file extension
       const extension = key.split('.').pop()?.toLowerCase() || '';
