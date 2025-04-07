@@ -86,7 +86,10 @@ export function FileBrowser({ bucketId, prefix = "", view, searchQuery }: FileBr
   
   const handleFolderClick = (folder: S3File) => {
     const folderKey = folder.key;
-    window.location.href = `/bucket/${bucketId}/folder/${encodeURIComponent(folderKey)}`;
+    // Use history API instead of window.location to prevent full page reload
+    window.history.pushState({}, "", `/bucket/${bucketId}/folder/${encodeURIComponent(folderKey)}`);
+    // Trigger a popstate event to make wouter update
+    window.dispatchEvent(new PopStateEvent('popstate'));
   };
 
   const handleDeleteFile = async (file: S3File) => {
