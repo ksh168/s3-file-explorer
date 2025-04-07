@@ -36,8 +36,6 @@ export function FilePreviewModal({
   
   const handleDownload = () => {
     onDownload(file);
-    
-    // Toast is handled in the FileBrowser component's handleDownload function
   };
   
   const renderPreview = () => {
@@ -87,6 +85,14 @@ export function FilePreviewModal({
               title="Download"
             >
               <DownloadIcon className="h-5 w-5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => onOpenChange(false)}
+              title="Close"
+            >
+              <CloseIcon className="h-5 w-5" />
             </Button>
           </div>
         </DialogHeader>

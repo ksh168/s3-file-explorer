@@ -144,7 +144,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const bucketId = parseInt(req.params.id, 10);
       const query = req.query.query as string || "";
       
-      // Allow empty queries - they will return all files
+      if (!query) {
+        return res.status(400).json({ message: "Search query is required" });
+      }
       
       const bucket = await storage.getBucket(bucketId);
       if (!bucket) {

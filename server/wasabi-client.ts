@@ -175,46 +175,24 @@ export class WasabiClient {
           const lowerQuery = query.toLowerCase();
           
           if (data.Contents) {
-            // If query is empty, return all files
-            if (!query) {
-              for (const content of data.Contents) {
-                if (content.Key) {
-                  const fileType = getFileTypeFromExtension(content.Key);
-                  const isFolder = content.Key.endsWith('/');
-                  
-                  files.push({
-                    key: content.Key,
-                    size: content.Size,
-                    lastModified: content.LastModified,
-                    etag: content.ETag,
-                    type: isFolder ? undefined : fileType,
-                    isFolder,
-                    parentPath: content.Key.split('/').slice(0, -1).join('/'),
-                  });
-                }
-              }
-            } else {
-              // Otherwise, filter by the query (partial matching)
-              for (const content of data.Contents) {
-                if (content.Key && content.Key.toLowerCase().includes(lowerQuery)) {
-                  const fileType = getFileTypeFromExtension(content.Key);
-                  const isFolder = content.Key.endsWith('/');
-                  
-                  files.push({
-                    key: content.Key,
-                    size: content.Size,
-                    lastModified: content.LastModified,
-                    etag: content.ETag,
-                    type: isFolder ? undefined : fileType,
-                    isFolder,
-                    parentPath: content.Key.split('/').slice(0, -1).join('/'),
-                  });
-                }
+            for (const content of data.Contents) {
+              if (content.Key && content.Key.toLowerCase().includes(lowerQuery)) {
+                const fileType = getFileTypeFromExtension(content.Key);
+                const isFolder = content.Key.endsWith('/');
+                
+                files.push({
+                  key: content.Key,
+                  size: content.Size,
+                  lastModified: content.LastModified,
+                  etag: content.ETag,
+                  type: isFolder ? undefined : fileType,
+                  isFolder,
+                  parentPath: content.Key.split('/').slice(0, -1).join('/'),
+                });
               }
             }
           }
           
-          console.log(`Wasabi search for "${query}" found ${files.length} results`);
           resolve(files);
         });
       });
