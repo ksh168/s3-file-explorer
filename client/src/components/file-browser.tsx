@@ -92,15 +92,40 @@ export function FileBrowser({ bucketId, prefix = "", view, searchQuery }: FileBr
   
   const [, setLocation] = useLocation();
   
-  const handleFolderClick = (folder: S3File) => {
+  const handleFolderClick = async (folder: S3File) => {
     const folderKey = folder.key;
-    // Navigate to the folder and ensure data is fetched for the new path
-    setLocation(`/bucket/${bucketId}/folder/${encodeURIComponent(folderKey)}`);
     
-    // Immediately invalidate the query to ensure fresh data is fetched
-    queryClient.invalidateQueries({ 
-      queryKey: [`/api/buckets/${bucketId}/files`, folder.key]
-    });
+    try {
+      // Change the location in the URL
+      setLocation(`/bucket/${bucketId}/folder/${encodeURIComponent(folderKey)}`);
+      
+      // Force a refetch with the new folder key as the prefix
+      queryClient.removeQueries({ queryKey: [`/api/buckets/${bucketId}/files`, folderKey] });
+      
+      // Trigger an immediate fetch for the new folder's contents
+      const res = await fetch(`/api/buckets/${bucketId}/files?prefix=${encodeURIComponent(folderKey)}`);
+      if (!res.ok) {
+        throw new Error(`Failed to fetch folder contents: ${res.statusText}`);
+      }
+      
+      // Update the query cache with the new data
+      const newData = await res.json();
+      queryClient.setQueryData([`/api/buckets/${bucketId}/files`, folderKey], newData);
+      
+      // Manually refetch to ensure the UI updates
+      refetch();
+      
+      toast({
+        title: "Folder opened",
+        description: `Viewing contents of ${folderKey}`,
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: `Failed to open folder: ${error instanceof Error ? error.message : "Unknown error"}`,
+        variant: "destructive",
+      });
+    }
   };
 
   const handleDeleteFile = async (file: S3File) => {
