@@ -25,31 +25,36 @@ export function FileBrowser({ bucketId, prefix = "", view, searchQuery }: FileBr
   const [files, setFiles] = useState<S3File[]>([]);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
-  
+
   const queryKey = searchQuery
     ? [`/api/buckets/${bucketId}/search`, searchQuery]
-    : [`/api/buckets/${bucketId}/files`, prefix];
-  
+    : [`/api/buckets/${bucketId}/files`, prefix]; // Ensure prefix is included here
+
   const { data, isLoading, error, refetch } = useQuery<S3File[]>({
     queryKey: queryKey,
+    queryFn: async () => {
+      const res = await fetch(`/api/buckets/${bucketId}/files?prefix=${encodeURIComponent(prefix)}`);
+      if (!res.ok) {
+        throw new Error(`Failed to fetch files: ${res.statusText}`);
+      }
+      return await res.json();
+    },
   });
-  
-  // When prefix changes (navigating to a different folder), refetch the data
-  useEffect(() => {
-    refetch();
-  }, [prefix, refetch]);
-  
+
   useEffect(() => {
     if (data) {
-      // Separate folders and files
       const folderItems: S3File[] = data.filter(item => item.isFolder);
       const fileItems: S3File[] = data.filter(item => !item.isFolder);
-      
+
       setFolders(folderItems);
       setFiles(fileItems);
     }
   }, [data]);
-  
+
+  useEffect(() => {
+    refetch(); // Refetch whenever prefix changes
+  }, [prefix, refetch]);
+
   const handleDownload = async (file: S3File) => {
     try {
       const response = await fetch(
@@ -93,32 +98,9 @@ export function FileBrowser({ bucketId, prefix = "", view, searchQuery }: FileBr
   const [, setLocation] = useLocation();
   
   const handleFolderClick = async (folder: S3File) => {
-    const folderKey = folder.key;
-    
+    const folderKey = folder.key.endsWith("/") ? folder.key.slice(0, -1) : folder.key; // Remove trailing slash before encoding
     try {
-      // Change the location in the URL
-      setLocation(`/bucket/${bucketId}/folder/${encodeURIComponent(folderKey)}`);
-      
-      // Force a refetch with the new folder key as the prefix
-      queryClient.removeQueries({ queryKey: [`/api/buckets/${bucketId}/files`, folderKey] });
-      
-      // Trigger an immediate fetch for the new folder's contents
-      const res = await fetch(`/api/buckets/${bucketId}/files?prefix=${encodeURIComponent(folderKey)}`);
-      if (!res.ok) {
-        throw new Error(`Failed to fetch folder contents: ${res.statusText}`);
-      }
-      
-      // Update the query cache with the new data
-      const newData = await res.json();
-      queryClient.setQueryData([`/api/buckets/${bucketId}/files`, folderKey], newData);
-      
-      // Manually refetch to ensure the UI updates
-      refetch();
-      
-      toast({
-        title: "Folder opened",
-        description: `Viewing contents of ${folderKey}`,
-      });
+      setLocation(`/bucket/${bucketId}/folder/${encodeURIComponent(folderKey)}/`); // Add unencoded trailing slash
     } catch (error) {
       toast({
         title: "Error",

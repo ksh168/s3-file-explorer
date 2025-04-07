@@ -31,15 +31,11 @@ export default function BucketView() {
   
   let currentPath = "";
   
-  if (isFolderRoute && folderParams?.['path*']) {
-    currentPath = decodeURIComponent(folderParams['path*']);
-    // Ensure path ends with a slash for S3 folder convention
+  if (isFolderRoute && folderParams?.["path*"]) {
+    currentPath = decodeURIComponent(folderParams["path*"]);
     if (!currentPath.endsWith("/")) {
-      currentPath += "/";
+      currentPath += "/"; // Ensure unencoded trailing slash
     }
-    
-    // Log the current path for debugging
-    console.log("Current folder path:", currentPath);
   }
   
   const { toast } = useToast();
