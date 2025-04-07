@@ -27,10 +27,14 @@ export function Header({ bucket, onViewChange, currentView, onSearch }: HeaderPr
   const providerDisplayNames: Record<string, string> = {
     aws: "AWS S3",
     digitalocean: "DigitalOcean Spaces",
+    wasabi: "Wasabi",
     backblaze: "Backblaze B2",
     minio: "MinIO",
     other: "S3-Compatible",
   };
+  
+  // Get the provider name to display
+  const providerName = bucket ? (providerDisplayNames[bucket.provider] || "S3-Compatible") : "";
   
   return (
     <header className="bg-white border-b border-neutral-200 py-3 px-6">
@@ -42,7 +46,7 @@ export function Header({ bucket, onViewChange, currentView, onSearch }: HeaderPr
           {bucket && (
             <div className="text-xs bg-neutral-100 rounded px-2 py-1 text-neutral-600">
               <CloudIcon className="h-3 w-3 inline-block mr-1" />
-              {providerDisplayNames[bucket.provider] || "S3"}
+              {providerName}
             </div>
           )}
         </div>

@@ -26,6 +26,7 @@ export function BucketItem({ bucket, isActive, onSelect }: BucketItemProps) {
   const providerDisplayNames: Record<string, string> = {
     aws: "AWS S3",
     digitalocean: "DigitalOcean Spaces",
+    wasabi: "Wasabi",
     backblaze: "Backblaze B2",
     minio: "MinIO",
     other: "S3-Compatible",
@@ -83,7 +84,7 @@ export function BucketItem({ bucket, isActive, onSelect }: BucketItemProps) {
             "font-medium",
             isActive ? "text-primary" : "text-neutral-700"
           )}>{bucket.name}</h3>
-          <p className="text-xs text-neutral-500">{providerName} • {bucket.region || 'No region'}</p>
+          <p className="text-xs text-neutral-500">{providerName} • {bucket.region || 'us-east-1'}</p>
         </div>
         <div className="flex space-x-1 bucket-dropdown-menu">
           <DropdownMenu open={open} onOpenChange={setOpen}>

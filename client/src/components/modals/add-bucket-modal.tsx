@@ -25,6 +25,7 @@ export function AddBucketModal({ isOpen, onOpenChange }: AddBucketModalProps) {
   // Form validation schema
   const formSchema = insertBucketSchema.extend({
     endpoint: z.string().optional().nullable(),
+    region: z.string().transform(val => val || "us-east-1"),
   });
 
   // Form hook
@@ -33,7 +34,7 @@ export function AddBucketModal({ isOpen, onOpenChange }: AddBucketModalProps) {
     defaultValues: {
       name: "",
       provider: "aws",
-      region: "",
+      region: "us-east-1",
       endpoint: "",
       accessKey: "",
       secretKey: "",
