@@ -3,7 +3,8 @@ import path from "path";
 import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const dbPath = path.join(__dirname, "..", "s3manager.db");
+// Use environment variable for database path if provided, otherwise use default
+const dbPath = process.env.DB_PATH || path.join(__dirname, "..", "s3manager.db");
 
 /**
  * Initialize the database

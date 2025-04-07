@@ -17,6 +17,7 @@ RUN npm run build
 # Production image, copy all the files and run the app
 FROM base AS runner
 ENV NODE_ENV=production
+ENV DB_PATH=/app/data/s3manager.db
 
 # Install SQLite for production
 RUN apk add --no-cache sqlite
@@ -42,5 +43,5 @@ USER appuser
 # Expose the port the app runs on
 EXPOSE 5000
 
-# Start the application with database setup
-CMD ["sh", "-c", "ln -sf /app/data/s3manager.db /app/s3manager.db && npm run start"] 
+# Start the application
+CMD ["npm", "run", "start"] 
