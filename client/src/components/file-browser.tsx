@@ -95,8 +95,13 @@ export function FileBrowser({ bucketId, prefix = "", view, searchQuery }: FileBr
   
   const handleFolderClick = (folder: S3File) => {
     const folderKey = folder.key;
+    console.log("Navigating to folder:", folderKey);
+    
+    // Ensure the folder key doesn't have double slashes or other encoding issues
+    const encodedPath = encodeURIComponent(folderKey);
+    
     // Use wouter's navigation
-    setLocation(`/bucket/${bucketId}/folder/${encodeURIComponent(folderKey)}`);
+    setLocation(`/bucket/${bucketId}/folder/${encodedPath}`);
   };
 
   const handleDeleteFile = async (file: S3File) => {

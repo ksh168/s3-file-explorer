@@ -32,12 +32,21 @@ export default function BucketView() {
   let currentPath = "";
   
   if (isFolderRoute && folderParams?.['path*']) {
-    currentPath = decodeURIComponent(folderParams['path*']);
-    // Ensure path ends with a slash
-    if (!currentPath.endsWith("/")) {
-      currentPath += "/";
+    try {
+      // The path from the URL might be encoded multiple times
+      currentPath = decodeURIComponent(folderParams['path*']);
+      
+      // Ensure path ends with a slash
+      if (!currentPath.endsWith("/")) {
+        currentPath += "/";
+      }
+      
+      console.log("Current folder path:", currentPath);
+    } catch (error) {
+      console.error("Error decoding folder path:", error);
+      // If decoding fails, use the raw path
+      currentPath = folderParams['path*'] + "/";
     }
-    console.log("Current folder path:", currentPath);
   }
   
   const { toast } = useToast();
