@@ -30,9 +30,15 @@ export function FileBrowser({ bucketId, prefix = "", view, searchQuery }: FileBr
     ? [`/api/buckets/${bucketId}/search`, searchQuery]
     : [`/api/buckets/${bucketId}/files`, prefix];
   
-  const { data, isLoading, error } = useQuery<S3File[]>({
+  const { data, isLoading, error, refetch } = useQuery<S3File[]>({
     queryKey: queryKey,
   });
+
+  // Re-fetch data when prefix changes
+  useEffect(() => {
+    refetch();
+    console.log("Fetching files with prefix:", prefix);
+  }, [prefix, refetch]);
   
   useEffect(() => {
     if (data) {

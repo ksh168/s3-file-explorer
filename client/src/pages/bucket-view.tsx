@@ -37,6 +37,7 @@ export default function BucketView() {
     if (!currentPath.endsWith("/")) {
       currentPath += "/";
     }
+    console.log("Current folder path:", currentPath);
   }
   
   const { toast } = useToast();

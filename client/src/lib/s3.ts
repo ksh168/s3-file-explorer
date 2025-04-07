@@ -10,8 +10,23 @@ export const listFiles = async (bucketId: number, prefix: string = ""): Promise<
     "GET", 
     `/api/buckets/${bucketId}/files?prefix=${encodeURIComponent(prefix)}`,
   );
-  const data = await response.json();
-  return z.array(fileSchema).parse(data);
+  
+  try {
+    const data = await response.json();
+    console.log(`List files result for prefix "${prefix}":`, data.length, "items");
+    
+    // Ensure lastModified is properly handled for each file
+    data.forEach((file: any) => {
+      if (file.lastModified && typeof file.lastModified === 'string') {
+        file.lastModified = new Date(file.lastModified);
+      }
+    });
+    
+    return z.array(fileSchema).parse(data);
+  } catch (error) {
+    console.error("Error parsing list files response:", error);
+    throw error;
+  }
 };
 
 /**
@@ -22,8 +37,23 @@ export const searchFiles = async (bucketId: number, query: string): Promise<S3Fi
     "GET", 
     `/api/buckets/${bucketId}/search?query=${encodeURIComponent(query)}`,
   );
-  const data = await response.json();
-  return z.array(fileSchema).parse(data);
+  
+  try {
+    const data = await response.json();
+    console.log(`Search files result for query "${query}":`, data.length, "items");
+    
+    // Ensure lastModified is properly handled for each file
+    data.forEach((file: any) => {
+      if (file.lastModified && typeof file.lastModified === 'string') {
+        file.lastModified = new Date(file.lastModified);
+      }
+    });
+    
+    return z.array(fileSchema).parse(data);
+  } catch (error) {
+    console.error("Error parsing search files response:", error);
+    throw error;
+  }
 };
 
 /**
@@ -56,11 +86,24 @@ export const uploadFile = async (bucketId: number, file: File, path: string = ""
   
   if (!response.ok) {
     const error = await response.text();
+    console.error("Upload error response:", error);
     throw new Error(error || response.statusText);
   }
   
-  const data = await response.json();
-  return fileSchema.parse(data);
+  try {
+    const data = await response.json();
+    console.log("Upload result before validation:", data);
+    
+    // Ensure lastModified is properly handled
+    if (data.lastModified && typeof data.lastModified === 'string') {
+      data.lastModified = new Date(data.lastModified);
+    }
+    
+    return fileSchema.parse(data);
+  } catch (error) {
+    console.error("Error parsing upload response:", error);
+    throw error;
+  }
 };
 
 /**
@@ -90,6 +133,19 @@ export const renameFile = async (bucketId: number, oldKey: string, newKey: strin
     `/api/buckets/${bucketId}/files/rename`,
     { oldKey, newKey }
   );
-  const data = await response.json();
-  return fileSchema.parse(data);
+  
+  try {
+    const data = await response.json();
+    console.log("Rename result before validation:", data);
+    
+    // Ensure lastModified is properly handled
+    if (data.lastModified && typeof data.lastModified === 'string') {
+      data.lastModified = new Date(data.lastModified);
+    }
+    
+    return fileSchema.parse(data);
+  } catch (error) {
+    console.error("Error parsing rename response:", error);
+    throw error;
+  }
 };
