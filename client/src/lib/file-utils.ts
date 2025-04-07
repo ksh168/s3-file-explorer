@@ -89,11 +89,19 @@ export const createBreadcrumbItems = (path: string, bucketId: number) => {
   const parts = path.split('/').filter(Boolean);
   let currentPath = '';
   
+  console.log("Creating breadcrumbs for path:", path);
+  console.log("Path parts:", parts);
+  
   return parts.map((part) => {
     currentPath += `${part}/`;
+    
+    // Ensure clean path before encoding for URL
+    const encodedPath = encodeURIComponent(currentPath);
+    console.log(`Breadcrumb item: ${part} -> ${encodedPath}`);
+    
     return {
       label: part,
-      path: `/bucket/${bucketId}/folder/${encodeURIComponent(currentPath)}`,
+      path: `/bucket/${bucketId}/folder/${encodedPath}`,
     };
   });
 };

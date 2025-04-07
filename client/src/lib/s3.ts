@@ -6,11 +6,22 @@ import { z } from "zod";
  * List files in a bucket with optional prefix
  */
 export const listFiles = async (bucketId: number, prefix: string = ""): Promise<S3File[]> => {
-  console.log(`Requesting files listing with prefix: "${prefix}"`);
+  console.log("Fetching files with prefix:", prefix);
+
+  // Make sure we handle the prefix properly
+  // Remove URL encoding if it exists in the prefix parameter
+  let cleanPrefix = prefix;
+  if (prefix.includes('%')) {
+    try {
+      cleanPrefix = decodeURIComponent(prefix);
+    } catch (e) {
+      console.error("Error decoding prefix:", e);
+    }
+  }
 
   const response = await apiRequest(
     "GET", 
-    `/api/buckets/${bucketId}/files?prefix=${encodeURIComponent(prefix)}`,
+    `/api/buckets/${bucketId}/files?prefix=${encodeURIComponent(cleanPrefix)}`,
   );
   
   try {
