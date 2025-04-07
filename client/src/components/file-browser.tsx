@@ -30,9 +30,14 @@ export function FileBrowser({ bucketId, prefix = "", view, searchQuery }: FileBr
     ? [`/api/buckets/${bucketId}/search`, searchQuery]
     : [`/api/buckets/${bucketId}/files`, prefix];
   
-  const { data, isLoading, error } = useQuery<S3File[]>({
+  const { data, isLoading, error, refetch } = useQuery<S3File[]>({
     queryKey: queryKey,
   });
+  
+  // When prefix changes (navigating to a different folder), refetch the data
+  useEffect(() => {
+    refetch();
+  }, [prefix, refetch]);
   
   useEffect(() => {
     if (data) {
@@ -89,8 +94,13 @@ export function FileBrowser({ bucketId, prefix = "", view, searchQuery }: FileBr
   
   const handleFolderClick = (folder: S3File) => {
     const folderKey = folder.key;
-    // Use wouter's navigation
+    // Navigate to the folder and ensure data is fetched for the new path
     setLocation(`/bucket/${bucketId}/folder/${encodeURIComponent(folderKey)}`);
+    
+    // Immediately invalidate the query to ensure fresh data is fetched
+    queryClient.invalidateQueries({ 
+      queryKey: [`/api/buckets/${bucketId}/files`, folder.key]
+    });
   };
 
   const handleDeleteFile = async (file: S3File) => {
