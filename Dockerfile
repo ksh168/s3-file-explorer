@@ -21,10 +21,12 @@ ENV NODE_ENV=production
 # Install SQLite for production
 RUN apk add --no-cache sqlite
 
+# Create data directory and set permissions
+RUN mkdir -p /app/data && chmod 777 /app/data
+
 # Create a non-root user
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 appuser
-USER appuser
 
 # Create volume for database persistence
 VOLUME /app/data
@@ -34,9 +36,8 @@ COPY --from=builder --chown=appuser:nodejs /app/dist ./dist
 COPY --from=builder --chown=appuser:nodejs /app/package.json ./package.json
 COPY --from=deps --chown=appuser:nodejs /app/node_modules ./node_modules
 
-# Create symlink for database path
-RUN mkdir -p /app/data
-# The symlink will be created at runtime
+# Switch to non-root user
+USER appuser
 
 # Expose the port the app runs on
 EXPOSE 5000
