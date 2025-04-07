@@ -94,6 +94,8 @@ export class S3Client {
    */
   async listFiles(prefix: string = ""): Promise<S3File[]> {
     try {
+      console.log(`Listing S3 files with prefix: "${prefix}"`);
+      
       const command = new ListObjectsV2Command({
         Bucket: this.bucket.name,
         Prefix: prefix,
@@ -101,12 +103,21 @@ export class S3Client {
       });
       
       const response = await this.client.send(command);
+      
+      // Debug response data
+      console.log(`S3 listObjectsV2 response for prefix "${prefix}":`, {
+        CommonPrefixes: response.CommonPrefixes?.length || 0,
+        Contents: response.Contents?.length || 0,
+        Prefix: prefix,
+      });
+      
       const files: S3File[] = [];
       
       // Add common prefixes as folders
       if (response.CommonPrefixes) {
         for (const commonPrefix of response.CommonPrefixes) {
           if (commonPrefix.Prefix) {
+            console.log(`Found CommonPrefix: ${commonPrefix.Prefix}`);
             files.push({
               key: commonPrefix.Prefix,
               isFolder: true,
@@ -120,12 +131,17 @@ export class S3Client {
       if (response.Contents) {
         for (const content of response.Contents) {
           // Skip the current directory object (ends with /)
-          if (content.Key === prefix) continue;
+          if (content.Key === prefix) {
+            console.log(`Skipping current prefix: ${content.Key}`);
+            continue;
+          }
           
           // Skip folders that were already added as CommonPrefixes
           if (content.Key?.endsWith('/') && content.Key !== prefix) {
             // Only add if it's a direct child of the current prefix
             const relativePath = content.Key.substring(prefix.length);
+            console.log(`Found folder Content: ${content.Key}, relativePath: ${relativePath}`);
+            
             if (!relativePath.includes('/') || (relativePath.indexOf('/') === relativePath.length - 1)) {
               files.push({
                 key: content.Key,
@@ -142,11 +158,15 @@ export class S3Client {
           // Only include direct children
           if (prefix && content.Key) {
             const relativePath = content.Key.substring(prefix.length);
-            if (relativePath.includes('/')) continue;
+            if (relativePath.includes('/')) {
+              console.log(`Skipping indirect child: ${content.Key}`);
+              continue;
+            }
           }
           
           if (content.Key) {
             const fileType = getFileTypeFromExtension(content.Key);
+            console.log(`Found file: ${content.Key}, type: ${fileType}`);
             
             files.push({
               key: content.Key,
@@ -161,6 +181,7 @@ export class S3Client {
         }
       }
       
+      console.log(`Found ${files.length} files/folders for prefix "${prefix}"`);
       return files;
     } catch (error) {
       console.error("Error listing S3 files:", error);
