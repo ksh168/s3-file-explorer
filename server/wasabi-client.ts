@@ -13,20 +13,34 @@ export class WasabiClient {
   private bucket: Bucket;
   
   constructor(bucket: Bucket) {
+    // Create an AWS.Credentials object instead of a plain JavaScript object
+    const awsCredentials = new AWS.Credentials({
+      accessKeyId: bucket.accessKey || '',
+      secretAccessKey: bucket.secretKey || ''
+    });
+    
     // Configure the AWS SDK with Wasabi credentials
     const s3Config: AWS.S3.ClientConfiguration = {
-      accessKeyId: bucket.accessKey,
-      secretAccessKey: bucket.secretKey,
-      endpoint: bucket.endpoint === null ? undefined : bucket.endpoint,
+      accessKeyId: bucket.accessKey || '',
+      secretAccessKey: bucket.secretKey || '',
+      endpoint: bucket.endpoint || undefined,
       region: bucket.region || 'us-east-1',
-      s3ForcePathStyle: false, // Wasabi doesn't support path style
-      signatureVersion: 'v4'
+      s3ForcePathStyle: true,
+      signatureVersion: 'v4',
+      httpOptions: { timeout: 30000 },
+      maxRetries: 5,
+      credentials: awsCredentials,
+      computeChecksums: true, // Ensure data integrity
     };
     
     console.log(`Creating Wasabi client with config:`, { 
       provider: bucket.provider,
       endpoint: bucket.endpoint,
-      region: bucket.region
+      region: bucket.region,
+      // Don't log the actual credentials, but show that they exist
+      hasAccessKey: !!bucket.accessKey,
+      hasSecretKey: !!bucket.secretKey,
+      bucketName: bucket.name
     });
     
     this.client = new AWS.S3(s3Config);
