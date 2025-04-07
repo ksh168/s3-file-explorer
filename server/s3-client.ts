@@ -204,24 +204,46 @@ export class S3Client {
       const lowerQuery = query.toLowerCase();
       
       if (response.Contents) {
-        for (const content of response.Contents) {
-          if (content.Key && content.Key.toLowerCase().includes(lowerQuery)) {
-            const fileType = getFileTypeFromExtension(content.Key);
-            const isFolder = content.Key.endsWith('/');
-            
-            files.push({
-              key: content.Key,
-              size: content.Size,
-              lastModified: content.LastModified,
-              etag: content.ETag,
-              type: isFolder ? undefined : fileType,
-              isFolder,
-              parentPath: content.Key.split('/').slice(0, -1).join('/'),
-            });
+        // If query is empty, return all files
+        if (!query) {
+          for (const content of response.Contents) {
+            if (content.Key) {
+              const fileType = getFileTypeFromExtension(content.Key);
+              const isFolder = content.Key.endsWith('/');
+              
+              files.push({
+                key: content.Key,
+                size: content.Size,
+                lastModified: content.LastModified,
+                etag: content.ETag,
+                type: isFolder ? undefined : fileType,
+                isFolder,
+                parentPath: content.Key.split('/').slice(0, -1).join('/'),
+              });
+            }
+          }
+        } else {
+          // Otherwise, filter by the query (partial matching)
+          for (const content of response.Contents) {
+            if (content.Key && content.Key.toLowerCase().includes(lowerQuery)) {
+              const fileType = getFileTypeFromExtension(content.Key);
+              const isFolder = content.Key.endsWith('/');
+              
+              files.push({
+                key: content.Key,
+                size: content.Size,
+                lastModified: content.LastModified,
+                etag: content.ETag,
+                type: isFolder ? undefined : fileType,
+                isFolder,
+                parentPath: content.Key.split('/').slice(0, -1).join('/'),
+              });
+            }
           }
         }
       }
       
+      console.log(`AWS S3 search for "${query}" found ${files.length} results`);
       return files;
     } catch (error) {
       console.error("Error searching S3 files:", error);
