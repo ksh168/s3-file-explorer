@@ -20,10 +20,15 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 export default function BucketView() {
-  const [_, params] = useRoute("/bucket/:id");
+  const [isRootRoute, rootParams] = useRoute("/bucket/:id");
   const [isFolderRoute, folderParams] = useRoute("/bucket/:id/folder/:path*");
   
-  const bucketId = parseInt(params?.id || "0", 10);
+  // Get bucket ID from either route
+  const bucketId = parseInt(
+    (isFolderRoute ? folderParams?.id : rootParams?.id) || "0", 
+    10
+  );
+  
   let currentPath = "";
   
   if (isFolderRoute && folderParams?.['path*']) {

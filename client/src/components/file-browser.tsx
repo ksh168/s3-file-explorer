@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircleIcon } from "@/components/ui/icons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { deleteFile, renameFile } from "@/lib/s3";
+import { useLocation } from "wouter";
 
 interface FileBrowserProps {
   bucketId: number;
@@ -84,12 +85,12 @@ export function FileBrowser({ bucketId, prefix = "", view, searchQuery }: FileBr
     }
   };
   
+  const [, setLocation] = useLocation();
+  
   const handleFolderClick = (folder: S3File) => {
     const folderKey = folder.key;
-    // Use history API instead of window.location to prevent full page reload
-    window.history.pushState({}, "", `/bucket/${bucketId}/folder/${encodeURIComponent(folderKey)}`);
-    // Trigger a popstate event to make wouter update
-    window.dispatchEvent(new PopStateEvent('popstate'));
+    // Use wouter's navigation
+    setLocation(`/bucket/${bucketId}/folder/${encodeURIComponent(folderKey)}`);
   };
 
   const handleDeleteFile = async (file: S3File) => {
