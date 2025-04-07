@@ -32,13 +32,16 @@ export function FileBrowser({ bucketId, prefix = "", view, searchQuery }: FileBr
   
   const { data, isLoading, error, refetch } = useQuery<S3File[]>({
     queryKey: queryKey,
+    enabled: bucketId > 0
   });
 
   // Re-fetch data when prefix changes
   useEffect(() => {
-    refetch();
-    console.log("Fetching files with prefix:", prefix);
-  }, [prefix, refetch]);
+    if (bucketId > 0) {
+      console.log("Fetching files with prefix:", prefix);
+      refetch();
+    }
+  }, [bucketId, prefix, refetch]);
   
   useEffect(() => {
     if (data) {
@@ -97,8 +100,17 @@ export function FileBrowser({ bucketId, prefix = "", view, searchQuery }: FileBr
     const folderKey = folder.key;
     console.log("Navigating to folder:", folderKey);
     
-    // Ensure the folder key doesn't have double slashes or other encoding issues
-    const encodedPath = encodeURIComponent(folderKey);
+    // Ensure the folder path is clean before encoding
+    let folderPath = folderKey;
+    
+    // Make sure it ends with a slash to indicate folder
+    if (!folderPath.endsWith('/')) {
+      folderPath += '/';
+    }
+    
+    // Single encode the path for URL safety
+    const encodedPath = encodeURIComponent(folderPath);
+    console.log("Encoded folder path:", encodedPath);
     
     // Use wouter's navigation
     setLocation(`/bucket/${bucketId}/folder/${encodedPath}`);

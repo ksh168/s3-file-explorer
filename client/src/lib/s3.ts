@@ -6,6 +6,8 @@ import { z } from "zod";
  * List files in a bucket with optional prefix
  */
 export const listFiles = async (bucketId: number, prefix: string = ""): Promise<S3File[]> => {
+  console.log(`Requesting files listing with prefix: "${prefix}"`);
+
   const response = await apiRequest(
     "GET", 
     `/api/buckets/${bucketId}/files?prefix=${encodeURIComponent(prefix)}`,

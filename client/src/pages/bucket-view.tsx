@@ -34,7 +34,14 @@ export default function BucketView() {
   if (isFolderRoute && folderParams?.['path*']) {
     try {
       // The path from the URL might be encoded multiple times
-      currentPath = decodeURIComponent(folderParams['path*']);
+      let decodedPath = folderParams['path*'];
+      
+      // Try decoding if it looks encoded
+      if (decodedPath.includes('%')) {
+        decodedPath = decodeURIComponent(decodedPath);
+      }
+      
+      currentPath = decodedPath;
       
       // Ensure path ends with a slash
       if (!currentPath.endsWith("/")) {
@@ -45,7 +52,11 @@ export default function BucketView() {
     } catch (error) {
       console.error("Error decoding folder path:", error);
       // If decoding fails, use the raw path
-      currentPath = folderParams['path*'] + "/";
+      currentPath = folderParams['path*'];
+      // Ensure path ends with a slash
+      if (!currentPath.endsWith("/")) {
+        currentPath += "/";
+      }
     }
   }
   
