@@ -70,3 +70,26 @@ export const getBucket = async (bucketId: number): Promise<Bucket> => {
   const response = await apiRequest("GET", `/api/buckets/${bucketId}`);
   return await response.json();
 };
+
+/**
+ * Delete a file from a bucket
+ */
+export const deleteFile = async (bucketId: number, key: string): Promise<void> => {
+  await apiRequest(
+    "DELETE",
+    `/api/buckets/${bucketId}/files?key=${encodeURIComponent(key)}`
+  );
+};
+
+/**
+ * Rename a file in a bucket
+ */
+export const renameFile = async (bucketId: number, oldKey: string, newKey: string): Promise<S3File> => {
+  const response = await apiRequest(
+    "POST",
+    `/api/buckets/${bucketId}/files/rename`,
+    { oldKey, newKey }
+  );
+  const data = await response.json();
+  return fileSchema.parse(data);
+};

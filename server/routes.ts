@@ -328,6 +328,73 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Delete a file
+  app.delete("/api/buckets/:id/files", async (req, res) => {
+    try {
+      const bucketId = parseInt(req.params.id, 10);
+      const key = req.query.key as string;
+      
+      if (!key) {
+        return res.status(400).json({ message: "File key is required" });
+      }
+      
+      const bucket = await storage.getBucket(bucketId);
+      if (!bucket) {
+        return res.status(404).json({ message: "Bucket not found" });
+      }
+      
+      // Use the appropriate client based on the provider
+      if (bucket.provider === 'wasabi' || bucket.endpoint?.includes('wasabisys')) {
+        const wasabiClient = new WasabiClient(bucket);
+        await wasabiClient.deleteFile(key);
+      } else {
+        const s3Client = new S3Client(bucket);
+        await s3Client.deleteFile(key);
+      }
+      
+      res.json({ message: "File deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting file:", error);
+      res.status(500).json({ 
+        message: `Failed to delete file: ${error instanceof Error ? error.message : "Unknown error"}`
+      });
+    }
+  });
+
+  // Rename a file
+  app.post("/api/buckets/:id/files/rename", async (req, res) => {
+    try {
+      const bucketId = parseInt(req.params.id, 10);
+      const { oldKey, newKey } = req.body;
+      
+      if (!oldKey || !newKey) {
+        return res.status(400).json({ message: "Both oldKey and newKey are required" });
+      }
+      
+      const bucket = await storage.getBucket(bucketId);
+      if (!bucket) {
+        return res.status(404).json({ message: "Bucket not found" });
+      }
+      
+      let file;
+      // Use the appropriate client based on the provider
+      if (bucket.provider === 'wasabi' || bucket.endpoint?.includes('wasabisys')) {
+        const wasabiClient = new WasabiClient(bucket);
+        file = await wasabiClient.renameFile(oldKey, newKey);
+      } else {
+        const s3Client = new S3Client(bucket);
+        file = await s3Client.renameFile(oldKey, newKey);
+      }
+      
+      res.json(file);
+    } catch (error) {
+      console.error("Error renaming file:", error);
+      res.status(500).json({ 
+        message: `Failed to rename file: ${error instanceof Error ? error.message : "Unknown error"}`
+      });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

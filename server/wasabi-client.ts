@@ -263,4 +263,81 @@ export class WasabiClient {
       throw error;
     }
   }
+
+  /**
+   * Delete a file from the bucket
+   */
+  async deleteFile(key: string): Promise<void> {
+    try {
+      return new Promise((resolve, reject) => {
+        this.client.deleteObject({
+          Bucket: this.bucket.name,
+          Key: key
+        }, (err) => {
+          if (err) {
+            console.error(`Error deleting Wasabi file ${key}:`, err);
+            return reject(err);
+          }
+          console.log(`Successfully deleted file: ${key}`);
+          resolve();
+        });
+      });
+    } catch (error) {
+      console.error(`Error deleting Wasabi file ${key}:`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Rename (copy then delete) a file in the bucket
+   */
+  async renameFile(oldKey: string, newKey: string): Promise<S3File> {
+    try {
+      // First copy the file
+      await new Promise<void>((resolve, reject) => {
+        this.client.copyObject({
+          Bucket: this.bucket.name,
+          CopySource: `${this.bucket.name}/${encodeURIComponent(oldKey)}`,
+          Key: newKey
+        }, (err) => {
+          if (err) {
+            console.error(`Error copying Wasabi file from ${oldKey} to ${newKey}:`, err);
+            return reject(err);
+          }
+          resolve();
+        });
+      });
+      
+      // Then delete the original file
+      await this.deleteFile(oldKey);
+      
+      // Get metadata for the new file
+      return new Promise((resolve, reject) => {
+        this.client.headObject({
+          Bucket: this.bucket.name,
+          Key: newKey
+        }, (err, data) => {
+          if (err) {
+            console.error(`Error getting Wasabi file metadata for ${newKey}:`, err);
+            return reject(err);
+          }
+          
+          const fileType = getFileTypeFromExtension(newKey);
+          
+          resolve({
+            key: newKey,
+            size: data.ContentLength,
+            lastModified: data.LastModified,
+            etag: data.ETag,
+            type: fileType,
+            isFolder: false,
+            parentPath: newKey.split('/').slice(0, -1).join('/')
+          });
+        });
+      });
+    } catch (error) {
+      console.error(`Error renaming Wasabi file from ${oldKey} to ${newKey}:`, error);
+      throw error;
+    }
+  }
 }

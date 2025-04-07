@@ -3,6 +3,9 @@ import {
   ListObjectsV2Command,
   GetObjectCommand,
   PutObjectCommand,
+  DeleteObjectCommand,
+  CopyObjectCommand,
+  HeadObjectCommand
 } from "@aws-sdk/client-s3";
 import { Bucket, S3File, fileSchema } from "@shared/schema";
 import { Readable } from "stream";
@@ -277,6 +280,72 @@ export class S3Client {
       return response.Body as Readable;
     } catch (error) {
       console.error("Error getting S3 file stream:", error);
+      throw error;
+    }
+  }
+
+  /**
+   * Delete a file from the bucket
+   */
+  async deleteFile(key: string): Promise<void> {
+    try {
+      const command = new DeleteObjectCommand({
+        Bucket: this.bucket.name,
+        Key: key,
+      });
+      
+      await this.client.send(command);
+      console.log(`Successfully deleted file: ${key}`);
+    } catch (error) {
+      console.error(`Error deleting file ${key}:`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Rename (copy then delete) a file in the bucket
+   */
+  async renameFile(oldKey: string, newKey: string): Promise<S3File> {
+    try {
+      // First copy the file to the new key
+      const copyCommand = new CopyObjectCommand({
+        Bucket: this.bucket.name,
+        CopySource: `${this.bucket.name}/${encodeURIComponent(oldKey)}`,
+        Key: newKey
+      });
+      
+      await this.client.send(copyCommand);
+      
+      // Then delete the old file
+      const deleteCommand = new DeleteObjectCommand({
+        Bucket: this.bucket.name,
+        Key: oldKey
+      });
+      
+      await this.client.send(deleteCommand);
+      
+      // Get the metadata for the new file
+      const headCommand = new HeadObjectCommand({
+        Bucket: this.bucket.name,
+        Key: newKey
+      });
+      
+      const headResponse = await this.client.send(headCommand);
+      
+      const fileType = getFileTypeFromExtension(newKey);
+      
+      // Return info about the new file
+      return {
+        key: newKey,
+        size: headResponse.ContentLength,
+        lastModified: headResponse.LastModified,
+        etag: headResponse.ETag,
+        type: fileType,
+        isFolder: false,
+        parentPath: newKey.split('/').slice(0, -1).join('/')
+      };
+    } catch (error) {
+      console.error(`Error renaming file from ${oldKey} to ${newKey}:`, error);
       throw error;
     }
   }

@@ -21,7 +21,9 @@ import {
   Grid,
   List,
   Cloud,
-  Home
+  Home,
+  Trash2,
+  Pencil
 } from 'lucide-react';
 
 export const SearchIcon = Search;
@@ -40,6 +42,8 @@ export const GridIcon = Grid;
 export const ListIcon = List;
 export const CloudIcon = Cloud;
 export const HomeIcon = Home;
+export const TrashIcon = Trash2;
+export const EditIcon = Pencil;
 
 interface FileIconProps {
   type?: 'generic' | 'text' | 'image' | 'video' | 'pdf';

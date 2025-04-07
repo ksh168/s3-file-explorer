@@ -2,12 +2,13 @@ import { useState, useEffect } from "react";
 import { FileCard } from "@/components/ui/file-card";
 import { FolderCard } from "@/components/ui/folder-card";
 import { S3File } from "@shared/schema";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircleIcon } from "@/components/ui/icons";
 import { Skeleton } from "@/components/ui/skeleton";
+import { deleteFile, renameFile } from "@/lib/s3";
 
 interface FileBrowserProps {
   bucketId: number;
@@ -18,8 +19,11 @@ interface FileBrowserProps {
 
 export function FileBrowser({ bucketId, prefix = "", view, searchQuery }: FileBrowserProps) {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [folders, setFolders] = useState<S3File[]>([]);
   const [files, setFiles] = useState<S3File[]>([]);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [isRenaming, setIsRenaming] = useState(false);
   
   const queryKey = searchQuery
     ? [`/api/buckets/${bucketId}/search`, searchQuery]
@@ -70,7 +74,6 @@ export function FileBrowser({ bucketId, prefix = "", view, searchQuery }: FileBr
       toast({
         title: "Success",
         description: `Downloaded ${file.key.split("/").pop() || file.key}`,
-        variant: "success",
       });
     } catch (error) {
       toast({
@@ -84,6 +87,59 @@ export function FileBrowser({ bucketId, prefix = "", view, searchQuery }: FileBr
   const handleFolderClick = (folder: S3File) => {
     const folderKey = folder.key;
     window.location.href = `/bucket/${bucketId}/folder/${encodeURIComponent(folderKey)}`;
+  };
+
+  const handleDeleteFile = async (file: S3File) => {
+    if (window.confirm(`Are you sure you want to delete "${file.key.split('/').pop() || file.key}"?`)) {
+      try {
+        setIsDeleting(true);
+        await deleteFile(bucketId, file.key);
+        
+        // Invalidate query cache to refresh file list
+        queryClient.invalidateQueries({ queryKey });
+        
+        toast({
+          title: "Success",
+          description: `Deleted ${file.key.split('/').pop() || file.key}`,
+        });
+      } catch (error) {
+        toast({
+          title: "Error",
+          description: `Failed to delete file: ${error instanceof Error ? error.message : "Unknown error"}`,
+          variant: "destructive",
+        });
+      } finally {
+        setIsDeleting(false);
+      }
+    }
+  };
+
+  const handleRenameFile = async (file: S3File, newName: string) => {
+    try {
+      setIsRenaming(true);
+      
+      // Extract the directory portion of the key
+      const dirPath = file.key.substring(0, file.key.lastIndexOf('/') + 1);
+      const newKey = dirPath + newName;
+      
+      await renameFile(bucketId, file.key, newKey);
+      
+      // Invalidate query cache to refresh file list
+      queryClient.invalidateQueries({ queryKey });
+      
+      toast({
+        title: "Success",
+        description: `Renamed to ${newName}`,
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: `Failed to rename file: ${error instanceof Error ? error.message : "Unknown error"}`,
+        variant: "destructive",
+      });
+    } finally {
+      setIsRenaming(false);
+    }
   };
   
   if (isLoading) {
@@ -145,6 +201,8 @@ export function FileBrowser({ bucketId, prefix = "", view, searchQuery }: FileBr
                 file={file}
                 bucketId={bucketId}
                 onDownload={handleDownload}
+                onDelete={handleDeleteFile}
+                onRename={handleRenameFile}
               />
             ))}
           </div>
