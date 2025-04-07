@@ -1,0 +1,272 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { S3Client } from "./s3-client";
+import { insertBucketSchema } from "@shared/schema";
+import multer from "multer";
+import { z } from "zod";
+import { ZodError } from "zod";
+import { fromZodError } from "zod-validation-error";
+
+// Set up multer for file uploads
+const upload = multer({ 
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10MB limit
+  },
+});
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Buckets API
+  
+  // Get all buckets
+  app.get("/api/buckets", async (req, res) => {
+    try {
+      const buckets = await storage.getAllBuckets();
+      res.json(buckets);
+    } catch (error) {
+      console.error("Error fetching buckets:", error);
+      res.status(500).json({ message: "Failed to fetch buckets" });
+    }
+  });
+  
+  // Get a specific bucket
+  app.get("/api/buckets/:id", async (req, res) => {
+    try {
+      const bucketId = parseInt(req.params.id, 10);
+      const bucket = await storage.getBucket(bucketId);
+      
+      if (!bucket) {
+        return res.status(404).json({ message: "Bucket not found" });
+      }
+      
+      res.json(bucket);
+    } catch (error) {
+      console.error("Error fetching bucket:", error);
+      res.status(500).json({ message: "Failed to fetch bucket" });
+    }
+  });
+  
+  // Create a new bucket
+  app.post("/api/buckets", async (req, res) => {
+    try {
+      const bucketData = insertBucketSchema.parse(req.body);
+      const newBucket = await storage.createBucket({
+        ...bucketData,
+        createdAt: new Date().toISOString(),
+      });
+      
+      res.status(201).json(newBucket);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      
+      console.error("Error creating bucket:", error);
+      res.status(500).json({ message: "Failed to create bucket" });
+    }
+  });
+  
+  // Activate a bucket
+  app.get("/api/buckets/:id/activate", async (req, res) => {
+    try {
+      const bucketId = parseInt(req.params.id, 10);
+      const bucket = await storage.getBucket(bucketId);
+      
+      if (!bucket) {
+        return res.status(404).json({ message: "Bucket not found" });
+      }
+      
+      // Set this bucket as active and others as inactive
+      await storage.setActiveBucket(bucketId);
+      
+      res.json({ message: "Bucket activated successfully" });
+    } catch (error) {
+      console.error("Error activating bucket:", error);
+      res.status(500).json({ message: "Failed to activate bucket" });
+    }
+  });
+  
+  // List files in a bucket
+  app.get("/api/buckets/:id/files", async (req, res) => {
+    try {
+      const bucketId = parseInt(req.params.id, 10);
+      const prefix = req.query.prefix as string || "";
+      
+      const bucket = await storage.getBucket(bucketId);
+      if (!bucket) {
+        return res.status(404).json({ message: "Bucket not found" });
+      }
+      
+      const s3Client = new S3Client(bucket);
+      const files = await s3Client.listFiles(prefix);
+      
+      res.json(files);
+    } catch (error) {
+      console.error("Error listing files:", error);
+      res.status(500).json({ 
+        message: `Failed to list files: ${error instanceof Error ? error.message : "Unknown error"}`
+      });
+    }
+  });
+  
+  // Search files in a bucket
+  app.get("/api/buckets/:id/search", async (req, res) => {
+    try {
+      const bucketId = parseInt(req.params.id, 10);
+      const query = req.query.query as string || "";
+      
+      if (!query) {
+        return res.status(400).json({ message: "Search query is required" });
+      }
+      
+      const bucket = await storage.getBucket(bucketId);
+      if (!bucket) {
+        return res.status(404).json({ message: "Bucket not found" });
+      }
+      
+      const s3Client = new S3Client(bucket);
+      const files = await s3Client.searchFiles(query);
+      
+      res.json(files);
+    } catch (error) {
+      console.error("Error searching files:", error);
+      res.status(500).json({ message: "Failed to search files" });
+    }
+  });
+  
+  // Create a new folder
+  app.post("/api/buckets/:id/folders", async (req, res) => {
+    try {
+      const bucketId = parseInt(req.params.id, 10);
+      const { path } = req.body;
+      
+      if (!path) {
+        return res.status(400).json({ message: "Folder path is required" });
+      }
+      
+      const bucket = await storage.getBucket(bucketId);
+      if (!bucket) {
+        return res.status(404).json({ message: "Bucket not found" });
+      }
+      
+      const s3Client = new S3Client(bucket);
+      await s3Client.createFolder(path);
+      
+      res.status(201).json({ message: "Folder created successfully" });
+    } catch (error) {
+      console.error("Error creating folder:", error);
+      res.status(500).json({ message: "Failed to create folder" });
+    }
+  });
+  
+  // Upload a file
+  app.post("/api/buckets/:id/upload", upload.single("file"), async (req, res) => {
+    try {
+      const bucketId = parseInt(req.params.id, 10);
+      const file = req.file;
+      const path = req.body.path || "";
+      
+      if (!file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+      
+      const bucket = await storage.getBucket(bucketId);
+      if (!bucket) {
+        return res.status(404).json({ message: "Bucket not found" });
+      }
+      
+      const s3Client = new S3Client(bucket);
+      const uploadResult = await s3Client.uploadFile(file, path);
+      
+      res.status(201).json(uploadResult);
+    } catch (error) {
+      console.error("Error uploading file:", error);
+      res.status(500).json({ 
+        message: `Failed to upload file: ${error instanceof Error ? error.message : "Unknown error"}`
+      });
+    }
+  });
+  
+  // Download a file
+  app.get("/api/buckets/:id/files/download", async (req, res) => {
+    try {
+      const bucketId = parseInt(req.params.id, 10);
+      const key = req.query.key as string;
+      
+      if (!key) {
+        return res.status(400).json({ message: "File key is required" });
+      }
+      
+      const bucket = await storage.getBucket(bucketId);
+      if (!bucket) {
+        return res.status(404).json({ message: "Bucket not found" });
+      }
+      
+      const s3Client = new S3Client(bucket);
+      const fileStream = await s3Client.getFileStream(key);
+      
+      // Get the file name from the key
+      const fileName = key.split('/').pop() || key;
+      
+      // Set response headers
+      res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+      res.setHeader('Content-Type', 'application/octet-stream');
+      
+      // Pipe the file stream to the response
+      fileStream.pipe(res);
+    } catch (error) {
+      console.error("Error downloading file:", error);
+      res.status(500).json({ 
+        message: `Failed to download file: ${error instanceof Error ? error.message : "Unknown error"}`
+      });
+    }
+  });
+  
+  // Get file thumbnail
+  app.get("/api/buckets/:id/files/thumbnail", async (req, res) => {
+    try {
+      const bucketId = parseInt(req.params.id, 10);
+      const key = req.query.key as string;
+      
+      if (!key) {
+        return res.status(400).json({ message: "File key is required" });
+      }
+      
+      const bucket = await storage.getBucket(bucketId);
+      if (!bucket) {
+        return res.status(404).json({ message: "Bucket not found" });
+      }
+      
+      const s3Client = new S3Client(bucket);
+      const fileStream = await s3Client.getFileStream(key);
+      
+      // Determine content type based on file extension
+      const extension = key.split('.').pop()?.toLowerCase() || '';
+      const contentTypeMap: Record<string, string> = {
+        'jpg': 'image/jpeg',
+        'jpeg': 'image/jpeg',
+        'png': 'image/png',
+        'gif': 'image/gif',
+        'webp': 'image/webp',
+        'bmp': 'image/bmp',
+        'svg': 'image/svg+xml',
+      };
+      
+      const contentType = contentTypeMap[extension] || 'application/octet-stream';
+      res.setHeader('Content-Type', contentType);
+      
+      // Pipe the file stream to the response
+      fileStream.pipe(res);
+    } catch (error) {
+      console.error("Error getting thumbnail:", error);
+      res.status(500).json({ 
+        message: `Failed to get thumbnail: ${error instanceof Error ? error.message : "Unknown error"}`
+      });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}

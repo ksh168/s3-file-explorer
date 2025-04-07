@@ -1,0 +1,232 @@
+import {
+  S3Client as AwsS3Client,
+  ListObjectsV2Command,
+  GetObjectCommand,
+  PutObjectCommand,
+} from "@aws-sdk/client-s3";
+import { Bucket, S3File, fileSchema } from "@shared/schema";
+import { Readable } from "stream";
+import { getFileTypeFromExtension } from "@/lib/file-utils";
+
+export class S3Client {
+  private client: AwsS3Client;
+  private bucket: Bucket;
+  
+  constructor(bucket: Bucket) {
+    const s3Config: any = {
+      region: bucket.region,
+      credentials: {
+        accessKeyId: bucket.accessKey,
+        secretAccessKey: bucket.secretKey,
+      },
+    };
+    
+    // Add endpoint if provided (required for non-AWS providers)
+    if (bucket.endpoint) {
+      s3Config.endpoint = bucket.endpoint;
+      
+      // For S3-compatible providers that don't use AWS signature
+      if (bucket.provider !== "aws") {
+        s3Config.forcePathStyle = true;
+      }
+    }
+    
+    this.client = new AwsS3Client(s3Config);
+    this.bucket = bucket;
+  }
+  
+  /**
+   * List all files in the bucket with optional prefix
+   */
+  async listFiles(prefix: string = ""): Promise<S3File[]> {
+    try {
+      const command = new ListObjectsV2Command({
+        Bucket: this.bucket.name,
+        Prefix: prefix,
+        Delimiter: "/",
+      });
+      
+      const response = await this.client.send(command);
+      const files: S3File[] = [];
+      
+      // Add common prefixes as folders
+      if (response.CommonPrefixes) {
+        for (const commonPrefix of response.CommonPrefixes) {
+          if (commonPrefix.Prefix) {
+            files.push({
+              key: commonPrefix.Prefix,
+              isFolder: true,
+              parentPath: prefix,
+            });
+          }
+        }
+      }
+      
+      // Add objects as files
+      if (response.Contents) {
+        for (const content of response.Contents) {
+          // Skip the current directory object (ends with /)
+          if (content.Key === prefix) continue;
+          
+          // Skip folders that were already added as CommonPrefixes
+          if (content.Key?.endsWith('/') && content.Key !== prefix) {
+            // Only add if it's a direct child of the current prefix
+            const relativePath = content.Key.substring(prefix.length);
+            if (!relativePath.includes('/') || (relativePath.indexOf('/') === relativePath.length - 1)) {
+              files.push({
+                key: content.Key,
+                size: content.Size,
+                lastModified: content.LastModified,
+                etag: content.ETag,
+                isFolder: true,
+                parentPath: prefix,
+              });
+            }
+            continue;
+          }
+          
+          // Only include direct children
+          if (prefix && content.Key) {
+            const relativePath = content.Key.substring(prefix.length);
+            if (relativePath.includes('/')) continue;
+          }
+          
+          if (content.Key) {
+            const fileType = getFileTypeFromExtension(content.Key);
+            
+            files.push({
+              key: content.Key,
+              size: content.Size,
+              lastModified: content.LastModified,
+              etag: content.ETag,
+              type: fileType,
+              isFolder: false,
+              parentPath: prefix,
+            });
+          }
+        }
+      }
+      
+      return files;
+    } catch (error) {
+      console.error("Error listing S3 files:", error);
+      throw error;
+    }
+  }
+  
+  /**
+   * Search for files in the bucket
+   */
+  async searchFiles(query: string): Promise<S3File[]> {
+    try {
+      // List all files (no delimiter)
+      const command = new ListObjectsV2Command({
+        Bucket: this.bucket.name,
+      });
+      
+      const response = await this.client.send(command);
+      const files: S3File[] = [];
+      const lowerQuery = query.toLowerCase();
+      
+      if (response.Contents) {
+        for (const content of response.Contents) {
+          if (content.Key && content.Key.toLowerCase().includes(lowerQuery)) {
+            const fileType = getFileTypeFromExtension(content.Key);
+            const isFolder = content.Key.endsWith('/');
+            
+            files.push({
+              key: content.Key,
+              size: content.Size,
+              lastModified: content.LastModified,
+              etag: content.ETag,
+              type: isFolder ? undefined : fileType,
+              isFolder,
+              parentPath: content.Key.split('/').slice(0, -1).join('/'),
+            });
+          }
+        }
+      }
+      
+      return files;
+    } catch (error) {
+      console.error("Error searching S3 files:", error);
+      throw error;
+    }
+  }
+  
+  /**
+   * Create a new folder in the bucket
+   */
+  async createFolder(path: string): Promise<void> {
+    try {
+      // Ensure path ends with a slash for S3 folders
+      const folderPath = path.endsWith('/') ? path : `${path}/`;
+      
+      const command = new PutObjectCommand({
+        Bucket: this.bucket.name,
+        Key: folderPath,
+        ContentLength: 0,
+      });
+      
+      await this.client.send(command);
+    } catch (error) {
+      console.error("Error creating S3 folder:", error);
+      throw error;
+    }
+  }
+  
+  /**
+   * Upload a file to the bucket
+   */
+  async uploadFile(file: Express.Multer.File, prefix: string = ""): Promise<S3File> {
+    try {
+      // Build the S3 key (path + filename)
+      const fileName = file.originalname;
+      const key = prefix ? `${prefix}${fileName}` : fileName;
+      
+      const command = new PutObjectCommand({
+        Bucket: this.bucket.name,
+        Key: key,
+        Body: file.buffer,
+        ContentType: file.mimetype,
+      });
+      
+      await this.client.send(command);
+      
+      return {
+        key,
+        size: file.size,
+        lastModified: new Date(),
+        type: file.mimetype,
+        isFolder: false,
+        parentPath: prefix,
+      };
+    } catch (error) {
+      console.error("Error uploading to S3:", error);
+      throw error;
+    }
+  }
+  
+  /**
+   * Get a readable stream for a file
+   */
+  async getFileStream(key: string): Promise<Readable> {
+    try {
+      const command = new GetObjectCommand({
+        Bucket: this.bucket.name,
+        Key: key,
+      });
+      
+      const response = await this.client.send(command);
+      
+      if (!response.Body) {
+        throw new Error("File body is empty");
+      }
+      
+      return response.Body as Readable;
+    } catch (error) {
+      console.error("Error getting S3 file stream:", error);
+      throw error;
+    }
+  }
+}
