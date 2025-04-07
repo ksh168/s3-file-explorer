@@ -23,7 +23,8 @@ import {
   Cloud,
   Home,
   Trash2,
-  Pencil
+  Pencil,
+  RefreshCw
 } from 'lucide-react';
 
 export const SearchIcon = Search;
@@ -44,6 +45,7 @@ export const CloudIcon = Cloud;
 export const HomeIcon = Home;
 export const TrashIcon = Trash2;
 export const EditIcon = Pencil;
+export const RefreshCwIcon = RefreshCw;
 
 interface FileIconProps {
   type?: 'generic' | 'text' | 'image' | 'video' | 'pdf';

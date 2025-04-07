@@ -1,4 +1,4 @@
-import { HomeIcon, ChevronRightIcon, UploadIcon, FolderPlusIcon } from "@/components/ui/icons";
+import { HomeIcon, ChevronRightIcon, UploadIcon, FolderPlusIcon, RefreshCwIcon } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
@@ -13,9 +13,10 @@ interface BreadcrumbProps {
   bucketId: number;
   onUploadClick: () => void;
   onNewFolderClick: () => void;
+  onRefreshClick?: () => void;
 }
 
-export function Breadcrumb({ items, bucketId, onUploadClick, onNewFolderClick }: BreadcrumbProps) {
+export function Breadcrumb({ items, bucketId, onUploadClick, onNewFolderClick, onRefreshClick }: BreadcrumbProps) {
   return (
     <div className="bg-white border-b border-neutral-200 px-6 py-2 flex items-center justify-between">
       <div className="flex items-center space-x-1 text-sm">
@@ -41,6 +42,17 @@ export function Breadcrumb({ items, bucketId, onUploadClick, onNewFolderClick }:
       </div>
       
       <div className="flex items-center space-x-2">
+        {onRefreshClick && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onRefreshClick}
+            className="flex items-center"
+            title="Refresh"
+          >
+            <RefreshCwIcon className="h-4 w-4" />
+          </Button>
+        )}
         <Button
           variant="outline"
           size="sm"

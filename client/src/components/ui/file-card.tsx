@@ -90,7 +90,11 @@ export function FileCard({ file, bucketId, onDownload, onDelete, onRename }: Fil
     if (!onRename || !newFileName.trim()) return;
     
     try {
-      await onRename(file, newFileName.trim());
+      // Preserve the file extension by extracting it and appending it to the new name
+      const originalExt = fileName.includes('.') ? fileName.substring(fileName.lastIndexOf('.')) : '';
+      const newNameWithExt = newFileName.trim() + originalExt;
+      
+      await onRename(file, newNameWithExt);
       toast({
         title: "Success",
         description: "File renamed successfully",

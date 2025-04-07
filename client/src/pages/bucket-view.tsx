@@ -26,8 +26,8 @@ export default function BucketView() {
   const bucketId = parseInt(params?.id || "0", 10);
   let currentPath = "";
   
-  if (isFolderRoute && folderParams?.path) {
-    currentPath = decodeURIComponent(folderParams.path);
+  if (isFolderRoute && folderParams?.['path*']) {
+    currentPath = decodeURIComponent(folderParams['path*']);
     // Ensure path ends with a slash
     if (!currentPath.endsWith("/")) {
       currentPath += "/";
@@ -71,7 +71,7 @@ export default function BucketView() {
       toast({
         title: "Folder created",
         description: "New folder has been created successfully",
-        variant: "success",
+        variant: "default",
       });
       queryClient.invalidateQueries({ 
         queryKey: [`/api/buckets/${bucketId}/files`, currentPath]
@@ -106,7 +106,7 @@ export default function BucketView() {
       toast({
         title: "Files uploaded",
         description: "Files have been uploaded successfully",
-        variant: "success",
+        variant: "default",
       });
       queryClient.invalidateQueries({ 
         queryKey: [`/api/buckets/${bucketId}/files`, currentPath]
@@ -133,6 +133,21 @@ export default function BucketView() {
     setSearchQuery(query);
   };
   
+  const handleRefresh = () => {
+    // Invalidate and refetch the files query
+    queryClient.invalidateQueries({ 
+      queryKey: searchQuery 
+        ? [`/api/buckets/${bucketId}/search`, searchQuery]
+        : [`/api/buckets/${bucketId}/files`, currentPath]
+    });
+    
+    toast({
+      title: "Refreshed",
+      description: "Files and folders have been refreshed",
+      variant: "default",
+    });
+  };
+  
   return (
     <div className="flex h-screen overflow-hidden">
       <Sidebar />
@@ -150,6 +165,7 @@ export default function BucketView() {
           bucketId={bucketId}
           onUploadClick={() => setShowUploadDialog(true)}
           onNewFolderClick={() => setShowNewFolderDialog(true)}
+          onRefreshClick={handleRefresh}
         />
         
         <FileBrowser 
