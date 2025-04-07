@@ -14,12 +14,19 @@ export class S3Client {
   
   constructor(bucket: Bucket) {
     const s3Config: any = {
-      region: bucket.region,
       credentials: {
         accessKeyId: bucket.accessKey,
         secretAccessKey: bucket.secretKey,
-      },
+      }
     };
+    
+    // Set region properly - required for AWS, optional for other providers
+    if (bucket.region && bucket.region.trim() !== '') {
+      s3Config.region = bucket.region;
+    } else if (bucket.provider === 'aws') {
+      // Default region for AWS if none provided
+      s3Config.region = 'us-east-1';
+    }
     
     // Add endpoint if provided (required for non-AWS providers)
     if (bucket.endpoint) {
@@ -30,6 +37,13 @@ export class S3Client {
         s3Config.forcePathStyle = true;
       }
     }
+    
+    console.log(`Creating S3 client with config:`, { 
+      provider: bucket.provider,
+      region: s3Config.region,
+      hasEndpoint: !!bucket.endpoint,
+      hasCredentials: !!s3Config.credentials
+    });
     
     this.client = new AwsS3Client(s3Config);
     this.bucket = bucket;
@@ -178,7 +192,7 @@ export class S3Client {
   /**
    * Upload a file to the bucket
    */
-  async uploadFile(file: Express.Multer.File, prefix: string = ""): Promise<S3File> {
+  async uploadFile(file: any, prefix: string = ""): Promise<S3File> {
     try {
       // Build the S3 key (path + filename)
       const fileName = file.originalname;

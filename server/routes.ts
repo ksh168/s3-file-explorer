@@ -88,6 +88,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Delete a bucket
+  app.delete("/api/buckets/:id", async (req, res) => {
+    try {
+      const bucketId = parseInt(req.params.id, 10);
+      const bucket = await storage.getBucket(bucketId);
+      
+      if (!bucket) {
+        return res.status(404).json({ message: "Bucket not found" });
+      }
+      
+      await storage.deleteBucket(bucketId);
+      
+      res.json({ message: "Bucket deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting bucket:", error);
+      res.status(500).json({ message: "Failed to delete bucket" });
+    }
+  });
+  
   // List files in a bucket
   app.get("/api/buckets/:id/files", async (req, res) => {
     try {
