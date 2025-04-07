@@ -41,6 +41,7 @@ COPY --from=deps --chown=appuser:nodejs /app/node_modules ./node_modules
 USER appuser
 
 # Expose the port the app runs on
+ENV PORT=5000
 EXPOSE 5000
 
 # Start the application
