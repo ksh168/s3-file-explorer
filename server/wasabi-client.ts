@@ -13,38 +13,42 @@ export class WasabiClient {
   private bucket: Bucket;
   
   constructor(bucket: Bucket) {
-    // Create an AWS.Credentials object instead of a plain JavaScript object
-    const awsCredentials = new AWS.Credentials({
-      accessKeyId: bucket.accessKey || '',
-      secretAccessKey: bucket.secretKey || ''
-    });
+    // Completely reset any global AWS configuration
+    AWS.config.credentials = null;
     
-    // Configure the AWS SDK with Wasabi credentials
-    const s3Config: AWS.S3.ClientConfiguration = {
-      accessKeyId: bucket.accessKey || '',
-      secretAccessKey: bucket.secretKey || '',
-      endpoint: bucket.endpoint || undefined,
-      region: bucket.region || 'us-east-1',
-      s3ForcePathStyle: true,
-      signatureVersion: 'v4',
-      httpOptions: { timeout: 30000 },
-      maxRetries: 5,
-      credentials: awsCredentials,
-      computeChecksums: true, // Ensure data integrity
-    };
-    
-    console.log(`Creating Wasabi client with config:`, { 
+    // Print raw values for debugging (careful not to log actual credentials)
+    console.log("Bucket raw data check:", {
+      name: bucket.name,
       provider: bucket.provider,
       endpoint: bucket.endpoint,
       region: bucket.region,
-      // Don't log the actual credentials, but show that they exist
-      hasAccessKey: !!bucket.accessKey,
-      hasSecretKey: !!bucket.secretKey,
-      bucketName: bucket.name
+      hasKeys: bucket.accessKey?.length > 0 && bucket.secretKey?.length > 0
     });
-    
-    this.client = new AWS.S3(s3Config);
-    this.bucket = bucket;
+
+    try {
+      // Create the S3 client using direct credential properties
+      this.client = new AWS.S3({
+        accessKeyId: bucket.accessKey,
+        secretAccessKey: bucket.secretKey,
+        region: bucket.region || 'us-east-1',
+        endpoint: bucket.endpoint || 'https://s3.wasabisys.com',
+        s3ForcePathStyle: true,
+        signatureVersion: 'v4',
+        computeChecksums: true,
+        correctClockSkew: true,
+        httpOptions: { 
+          timeout: 60000,
+          connectTimeout: 30000
+        }
+      });
+      
+      this.bucket = bucket;
+      
+      console.log("Successfully created Wasabi client");
+    } catch (error) {
+      console.error("Error creating Wasabi client:", error);
+      throw error;
+    }
   }
   
   /**

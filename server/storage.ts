@@ -93,8 +93,15 @@ export class SqliteStorage implements IStorage {
   async getAllBuckets(): Promise<Bucket[]> {
     const buckets = this.db.prepare("SELECT * FROM buckets").all();
     return buckets.map(bucket => ({
-      ...bucket,
+      id: bucket.id,
+      name: bucket.name,
+      provider: bucket.provider,
+      region: bucket.region,
+      endpoint: bucket.endpoint,
+      accessKey: bucket.access_key,
+      secretKey: bucket.secret_key,
       isActive: Boolean(bucket.is_active),
+      createdAt: bucket.created_at
     })) as Bucket[];
   }
   
@@ -104,8 +111,15 @@ export class SqliteStorage implements IStorage {
     if (!bucket) return undefined;
     
     return {
-      ...bucket,
+      id: bucket.id,
+      name: bucket.name,
+      provider: bucket.provider,
+      region: bucket.region,
+      endpoint: bucket.endpoint,
+      accessKey: bucket.access_key,
+      secretKey: bucket.secret_key,
       isActive: Boolean(bucket.is_active),
+      createdAt: bucket.created_at
     } as Bucket;
   }
   
