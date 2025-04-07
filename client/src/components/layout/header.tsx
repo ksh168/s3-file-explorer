@@ -2,8 +2,10 @@ import { useState } from "react";
 import { Bucket } from "@shared/schema";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { SearchIcon, GridIcon, ListIcon, CloudIcon } from "@/components/ui/icons";
+import { SearchIcon, GridIcon, ListIcon, CloudIcon, LogOutIcon, KeyIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/useAuth";
+import { useLocation } from "wouter";
 
 interface HeaderProps {
   bucket?: Bucket;
@@ -14,6 +16,8 @@ interface HeaderProps {
 
 export function Header({ bucket, onViewChange, currentView, onSearch }: HeaderProps) {
   const [searchQuery, setSearchQuery] = useState("");
+  const { logout, user } = useAuth();
+  const [_, navigate] = useLocation();
   
   const handleSearchInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearchQuery(e.target.value);
@@ -52,11 +56,17 @@ export function Header({ bucket, onViewChange, currentView, onSearch }: HeaderPr
         </div>
         
         <div className="flex items-center space-x-2">
+          {user && (
+            <div className="text-sm text-neutral-600 mr-3">
+              Welcome, {user.username}
+            </div>
+          )}
+          
           <form onSubmit={handleSearchSubmit} className="relative">
             <Input
               type="text"
-              placeholder="Search files..."
-              className="pl-8 pr-4 py-1.5 w-64"
+              placeholder="Search files (supports wildcards: img-*, *-image-*)"
+              className="pl-8 pr-4 py-1.5 w-72"
               value={searchQuery}
               onChange={handleSearchInput}
             />
@@ -87,6 +97,28 @@ export function Header({ bucket, onViewChange, currentView, onSearch }: HeaderPr
               <ListIcon className="h-4 w-4" />
             </Button>
           </div>
+
+          {user && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="ml-2"
+              onClick={() => navigate("/change-password")}
+            >
+              <KeyIcon className="h-4 w-4 mr-1" />
+              Change Password
+            </Button>
+          )}
+          
+          <Button
+            variant="outline"
+            size="sm"
+            className="ml-2"
+            onClick={() => logout()}
+          >
+            <LogOutIcon className="h-4 w-4 mr-1" />
+            Logout
+          </Button>
         </div>
       </div>
     </header>

@@ -8,6 +8,7 @@ import multer from "multer";
 import { z } from "zod";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
+import path from "path";
 
 // Set up multer for file uploads
 const upload = multer({ 
@@ -18,6 +19,16 @@ const upload = multer({
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Client-side routes - Add this section to handle client-side routes
+  app.get('/change-password', (req, res) => {
+    // In development, Vite will handle this
+    if (app.get("env") === "development") {
+      res.sendFile(path.join(process.cwd(), 'client/index.html'));
+    } else {
+      res.sendFile(path.join(process.cwd(), 'dist/client/index.html'));
+    }
+  });
+  
   // Buckets API
   
   // Get all buckets
@@ -108,6 +119,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Update a bucket
+  app.put("/api/buckets/:id", async (req, res) => {
+    try {
+      console.log("Received PUT request to update bucket:", req.params.id);
+      console.log("Request body:", JSON.stringify(req.body));
+      
+      const bucketId = parseInt(req.params.id, 10);
+      if (isNaN(bucketId)) {
+        return res.status(400).json({ message: "Invalid bucket ID" });
+      }
+      
+      const bucket = await storage.getBucket(bucketId);
+      
+      if (!bucket) {
+        console.log("Bucket not found with id:", bucketId);
+        return res.status(404).json({ message: "Bucket not found" });
+      }
+      console.log("Found existing bucket:", JSON.stringify(bucket));
+      
+      // Create a schema for bucket updates
+      const updateBucketSchema = z.object({
+        name: z.string().min(1, "Bucket name is required").optional(),
+        provider: z.enum(["aws", "wasabi", "digitalocean", "backblaze", "minio", "other"], {
+          errorMap: () => ({ message: "Invalid provider" }),
+        }).optional(),
+        region: z.string().optional(),
+        endpoint: z.string().nullable().optional(),
+        accessKey: z.string().min(1, "Access key is required").optional(),
+        secretKey: z.string().min(1, "Secret key is required").optional(),
+      });
+      
+      let bucketData;
+      try {
+        bucketData = updateBucketSchema.parse(req.body);
+        console.log("Validated bucket data for update:", JSON.stringify(bucketData));
+      } catch (validationError) {
+        if (validationError instanceof ZodError) {
+          const errorDetails = fromZodError(validationError);
+          console.error("Validation error:", errorDetails);
+          return res.status(400).json({ 
+            message: "Validation error", 
+            details: errorDetails.details 
+          });
+        }
+        throw validationError;
+      }
+      
+      // Update the bucket
+      try {
+        const updatedBucket = await storage.updateBucket(bucketId, bucketData);
+        console.log("Bucket updated successfully:", JSON.stringify(updatedBucket));
+        return res.json(updatedBucket);
+      } catch (updateError) {
+        console.error("Error in storage.updateBucket:", updateError);
+        return res.status(500).json({ 
+          message: "Failed to update bucket in database",
+          error: updateError instanceof Error ? updateError.message : "Unknown error"
+        });
+      }
+    } catch (error) {
+      console.error("Unexpected error updating bucket:", error);
+      res.status(500).json({ 
+        message: "Failed to update bucket",
+        error: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+  
   // List files in a bucket
   app.get("/api/buckets/:id/files", async (req, res) => {
     try {
@@ -119,19 +198,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Bucket not found" });
       }
       
-      let files;
-      // Use the appropriate client based on the provider
-      if (bucket.provider === 'wasabi' || bucket.endpoint?.includes('wasabisys')) {
-        const wasabiClient = new WasabiClient(bucket);
-        files = await wasabiClient.listFiles(prefix);
-      } else {
-        const s3Client = new S3Client(bucket);
-        files = await s3Client.listFiles(prefix);
+      try {
+        let files;
+        // Use the appropriate client based on the provider
+        if (bucket.provider === 'wasabi' || bucket.endpoint?.includes('wasabisys')) {
+          const wasabiClient = new WasabiClient(bucket);
+          files = await wasabiClient.listFiles(prefix);
+        } else {
+          const s3Client = new S3Client(bucket);
+          files = await s3Client.listFiles(prefix);
+        }
+        
+        res.json(files);
+      } catch (listError) {
+        console.error("Error listing files:", listError);
+        // Don't fail completely, just return an empty array
+        res.json([]);
       }
-      
-      res.json(files);
     } catch (error) {
-      console.error("Error listing files:", error);
+      console.error("Error in list files endpoint:", error);
       res.status(500).json({ 
         message: `Failed to list files: ${error instanceof Error ? error.message : "Unknown error"}`
       });
@@ -143,10 +228,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const bucketId = parseInt(req.params.id, 10);
       const query = req.query.query as string || "";
+      const maxResults = req.query.maxResults ? parseInt(req.query.maxResults as string, 10) : 1000;
       
       if (!query) {
         return res.status(400).json({ message: "Search query is required" });
       }
+      
+      console.log(`Searching bucket ${bucketId} for "${query}" (max: ${maxResults} results)`);
       
       const bucket = await storage.getBucket(bucketId);
       if (!bucket) {
@@ -157,12 +245,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Use the appropriate client based on the provider
       if (bucket.provider === 'wasabi' || bucket.endpoint?.includes('wasabisys')) {
         const wasabiClient = new WasabiClient(bucket);
-        files = await wasabiClient.searchFiles(query);
+        files = await wasabiClient.searchFiles(query, maxResults);
       } else {
         const s3Client = new S3Client(bucket);
-        files = await s3Client.searchFiles(query);
+        files = await s3Client.searchFiles(query, maxResults);
       }
       
+      console.log(`Found ${files.length} matching files for query "${query}"`);
       res.json(files);
     } catch (error) {
       console.error("Error searching files:", error);
@@ -252,24 +341,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       let fileStream;
-      // Use the appropriate client based on the provider
-      if (bucket.provider === 'wasabi' || bucket.endpoint?.includes('wasabisys')) {
-        const wasabiClient = new WasabiClient(bucket);
-        fileStream = await wasabiClient.getFileStream(key);
-      } else {
-        const s3Client = new S3Client(bucket);
-        fileStream = await s3Client.getFileStream(key);
+      try {
+        // Use the appropriate client based on the provider
+        if (bucket.provider === 'wasabi' || bucket.endpoint?.includes('wasabisys')) {
+          const wasabiClient = new WasabiClient(bucket);
+          fileStream = await wasabiClient.getFileStream(key);
+        } else {
+          const s3Client = new S3Client(bucket);
+          fileStream = await s3Client.getFileStream(key);
+        }
+        
+        // Get the file name from the key
+        const fileName = key.split('/').pop() || key;
+        
+        // Set response headers
+        res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+        res.setHeader('Content-Type', 'application/octet-stream');
+        
+        // Pipe the file stream to the response
+        fileStream.pipe(res);
+      } catch (streamError) {
+        console.error("Error getting file stream:", streamError);
+        return res.status(404).json({ 
+          message: `File not found: ${key}`,
+          error: streamError instanceof Error ? streamError.message : "Unknown error"
+        });
       }
-      
-      // Get the file name from the key
-      const fileName = key.split('/').pop() || key;
-      
-      // Set response headers
-      res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
-      res.setHeader('Content-Type', 'application/octet-stream');
-      
-      // Pipe the file stream to the response
-      fileStream.pipe(res);
     } catch (error) {
       console.error("Error downloading file:", error);
       res.status(500).json({ 

@@ -149,16 +149,21 @@ export class SqliteStorage implements IStorage {
   }
   
   async updateBucket(id: number, bucket: Partial<Bucket>): Promise<Bucket> {
+    console.log("updateBucket called with id:", id, "and data:", bucket);
+    
     const existingBucket = await this.getBucket(id);
     
     if (!existingBucket) {
+      console.error("Bucket not found with id:", id);
       throw new Error("Bucket not found");
     }
+    console.log("Found existing bucket:", existingBucket);
     
     const updatedBucket = {
       ...existingBucket,
       ...bucket,
     };
+    console.log("Merged bucket data:", updatedBucket);
     
     // Update only the provided fields
     let query = "UPDATE buckets SET ";
@@ -200,12 +205,23 @@ export class SqliteStorage implements IStorage {
       params.push(bucket.isActive ? 1 : 0);
     }
     
+    if (updateFields.length === 0) {
+      console.log("No fields to update, returning existing bucket");
+      return existingBucket;
+    }
+    
     query += updateFields.join(", ") + " WHERE id = ?";
     params.push(id);
     
-    this.db.prepare(query).run(...params);
-    
-    return updatedBucket;
+    console.log("Executing SQL query:", query, "with params:", params);
+    try {
+      this.db.prepare(query).run(...params);
+      console.log("Database update successful");
+      return updatedBucket;
+    } catch (error) {
+      console.error("Error executing SQL query:", error);
+      throw error;
+    }
   }
   
   async deleteBucket(id: number): Promise<void> {

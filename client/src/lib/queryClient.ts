@@ -2,8 +2,23 @@ import { QueryClient, QueryFunction } from "@tanstack/react-query";
 
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
-    const text = (await res.text()) || res.statusText;
-    throw new Error(`${res.status}: ${text}`);
+    let errorMessage;
+    try {
+      const responseBody = await res.text();
+      try {
+        // Try to parse as JSON first
+        const jsonData = JSON.parse(responseBody);
+        errorMessage = jsonData.message || responseBody;
+      } catch (e) {
+        // If not JSON, use text directly
+        errorMessage = responseBody;
+      }
+    } catch (e) {
+      errorMessage = res.statusText;
+    }
+    
+    console.error(`API error ${res.status}: ${errorMessage}`);
+    throw new Error(`${res.status}: ${errorMessage}`);
   }
 }
 
@@ -12,15 +27,22 @@ export async function apiRequest(
   url: string,
   data?: unknown | undefined,
 ): Promise<Response> {
-  const res = await fetch(url, {
-    method,
-    headers: data ? { "Content-Type": "application/json" } : {},
-    body: data ? JSON.stringify(data) : undefined,
-    credentials: "include",
-  });
+  console.log(`API Request: ${method} ${url}`, data);
+  try {
+    const res = await fetch(url, {
+      method,
+      headers: data ? { "Content-Type": "application/json" } : {},
+      body: data ? JSON.stringify(data) : undefined,
+      credentials: "include",
+    });
 
-  await throwIfResNotOk(res);
-  return res;
+    await throwIfResNotOk(res);
+    console.log(`API Response success: ${method} ${url}`);
+    return res;
+  } catch (error) {
+    console.error(`API Request failed: ${method} ${url}`, error);
+    throw error;
+  }
 }
 
 type UnauthorizedBehavior = "returnNull" | "throw";

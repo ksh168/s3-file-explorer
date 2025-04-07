@@ -25,6 +25,7 @@ export function FileBrowser({ bucketId, prefix = "", view, searchQuery }: FileBr
   const [files, setFiles] = useState<S3File[]>([]);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
+  const [searchMessage, setSearchMessage] = useState<string | null>(null);
 
   const queryKey = searchQuery
     ? [`/api/buckets/${bucketId}/search`, searchQuery]
@@ -33,11 +34,21 @@ export function FileBrowser({ bucketId, prefix = "", view, searchQuery }: FileBr
   const { data, isLoading, error, refetch } = useQuery<S3File[]>({
     queryKey: queryKey,
     queryFn: async () => {
-      const res = await fetch(`/api/buckets/${bucketId}/files?prefix=${encodeURIComponent(prefix)}`);
-      if (!res.ok) {
-        throw new Error(`Failed to fetch files: ${res.statusText}`);
+      if (searchQuery) {
+        // Use search endpoint with maxResults parameter
+        const res = await fetch(`/api/buckets/${bucketId}/search?query=${encodeURIComponent(searchQuery)}&maxResults=1000`);
+        if (!res.ok) {
+          throw new Error(`Failed to search files: ${res.statusText}`);
+        }
+        return await res.json();
+      } else {
+        // Use listing endpoint
+        const res = await fetch(`/api/buckets/${bucketId}/files?prefix=${encodeURIComponent(prefix)}`);
+        if (!res.ok) {
+          throw new Error(`Failed to fetch files: ${res.statusText}`);
+        }
+        return await res.json();
       }
-      return await res.json();
     },
   });
 
@@ -54,6 +65,20 @@ export function FileBrowser({ bucketId, prefix = "", view, searchQuery }: FileBr
   useEffect(() => {
     refetch(); // Refetch whenever prefix changes
   }, [prefix, refetch]);
+
+  useEffect(() => {
+    if (data && searchQuery) {
+      if (data.length === 0) {
+        setSearchMessage(`No files found matching "${searchQuery}"`);
+      } else if (data.length === 1000) {
+        setSearchMessage(`Found ${data.length}+ files matching "${searchQuery}" (showing first 1000)`);
+      } else {
+        setSearchMessage(`Found ${data.length} files matching "${searchQuery}"`);
+      }
+    } else {
+      setSearchMessage(null);
+    }
+  }, [data, searchQuery]);
 
   const handleDownload = async (file: S3File) => {
     try {
@@ -191,6 +216,13 @@ export function FileBrowser({ bucketId, prefix = "", view, searchQuery }: FileBr
   
   return (
     <div className="flex-1 overflow-auto p-6 bg-neutral-100">
+      {/* Search Results Message */}
+      {searchMessage && (
+        <div className="mb-4 p-2 bg-white rounded border border-neutral-200">
+          <p className="text-sm text-neutral-600">{searchMessage}</p>
+        </div>
+      )}
+      
       {/* Folders Section */}
       {folders.length > 0 && (
         <div className="mb-8">

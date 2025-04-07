@@ -24,7 +24,9 @@ import {
   Home,
   Trash2,
   Pencil,
-  RefreshCw
+  RefreshCw,
+  LogOut,
+  Key
 } from 'lucide-react';
 
 export const SearchIcon = Search;
@@ -46,6 +48,8 @@ export const HomeIcon = Home;
 export const TrashIcon = Trash2;
 export const EditIcon = Pencil;
 export const RefreshCwIcon = RefreshCw;
+export const LogOutIcon = LogOut;
+export const KeyIcon = Key;
 
 interface FileIconProps {
   type?: 'generic' | 'text' | 'image' | 'video' | 'pdf';

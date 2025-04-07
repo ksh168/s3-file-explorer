@@ -159,47 +159,120 @@ export class WasabiClient {
   /**
    * Search for files in the bucket
    */
-  async searchFiles(query: string): Promise<S3File[]> {
+  async searchFiles(query: string, maxResults: number = 1000): Promise<S3File[]> {
     try {
-      return new Promise((resolve, reject) => {
-        // List all files (no delimiter)
-        this.client.listObjectsV2({
-          Bucket: this.bucket.name
-        }, (err, data) => {
-          if (err) {
-            console.error("Error searching Wasabi files:", err);
-            return reject(err);
-          }
-          
-          const files: S3File[] = [];
-          const lowerQuery = query.toLowerCase();
+      // Check if we can use a prefix-based search (no wildcards at the start)
+      const hasLeadingWildcard = query.startsWith('*');
+      const prefixQuery = hasLeadingWildcard ? '' : query.split('*')[0];
+      
+      const files: S3File[] = [];
+      let continuationToken: string | undefined;
+      
+      do {
+        try {
+          // Use prefix filtering when possible to reduce data transfer
+          const data = await new Promise<AWS.S3.ListObjectsV2Output>((resolve, reject) => {
+            this.client.listObjectsV2({
+              Bucket: this.bucket.name,
+              Prefix: prefixQuery, // Use prefix filtering when available
+              MaxKeys: 1000, // Batch size for each request
+              ContinuationToken: continuationToken,
+            }, (err, data) => {
+              if (err) {
+                console.error("Error searching Wasabi files:", err);
+                return reject(err);
+              }
+              resolve(data);
+            });
+          });
           
           if (data.Contents) {
             for (const content of data.Contents) {
-              if (content.Key && content.Key.toLowerCase().includes(lowerQuery)) {
-                const fileType = getFileTypeFromExtension(content.Key);
-                const isFolder = content.Key.endsWith('/');
+              if (content.Key) {
+                // Apply pattern matching for complex queries
+                const isMatch = this.matchesPattern(content.Key, query);
                 
-                files.push({
-                  key: content.Key,
-                  size: content.Size,
-                  lastModified: content.LastModified,
-                  etag: content.ETag,
-                  type: isFolder ? undefined : fileType,
-                  isFolder,
-                  parentPath: content.Key.split('/').slice(0, -1).join('/'),
-                });
+                if (isMatch) {
+                  const fileType = getFileTypeFromExtension(content.Key);
+                  const isFolder = content.Key.endsWith('/');
+                  
+                  files.push({
+                    key: content.Key,
+                    size: content.Size,
+                    lastModified: content.LastModified,
+                    etag: content.ETag,
+                    type: isFolder ? undefined : fileType,
+                    isFolder,
+                    parentPath: content.Key.split('/').slice(0, -1).join('/'),
+                  });
+                  
+                  // Stop if we've reached maxResults
+                  if (files.length >= maxResults) {
+                    break;
+                  }
+                }
               }
             }
           }
           
-          resolve(files);
-        });
-      });
+          // Update continuation token for next batch
+          continuationToken = data.NextContinuationToken;
+          
+          // Stop pagination if we've reached maxResults
+          if (files.length >= maxResults) {
+            break;
+          }
+        } catch (batchError) {
+          console.error("Error in search batch:", batchError);
+          break; // Stop on batch error but return results so far
+        }
+      } while (continuationToken);
+      
+      return files;
     } catch (error) {
       console.error("Error searching Wasabi files:", error);
       throw error;
     }
+  }
+  
+  /**
+   * Check if a file key matches a search pattern
+   * Supports:
+   * - Standard substring search (no wildcards)
+   * - Prefix wildcards (*-suffix)
+   * - Suffix wildcards (prefix-*)
+   * - Middle wildcards (prefix-*-suffix)
+   * - Multiple wildcards (prefix-*-middle-*-suffix)
+   */
+  private matchesPattern(key: string, pattern: string): boolean {
+    // Handle empty pattern
+    if (!pattern || pattern.trim() === '') {
+      return false;
+    }
+    
+    // Standard search (no wildcards)
+    if (!pattern.includes('*')) {
+      return key.toLowerCase().includes(pattern.toLowerCase());
+    }
+    
+    // Convert the wildcard pattern to a regex pattern
+    let regexPattern = pattern
+      .toLowerCase()
+      .replace(/[.+?^${}()|[\]\\]/g, '\\$&') // Escape regex special chars except *
+      .replace(/\*/g, '.*'); // Replace * with .*
+    
+    // If pattern doesn't start with *, add implicit .* at start
+    if (!pattern.startsWith('*')) {
+      regexPattern = '.*' + regexPattern;
+    }
+    
+    // If pattern doesn't end with *, add implicit .* at end
+    if (!pattern.endsWith('*')) {
+      regexPattern = regexPattern + '.*';
+    }
+    
+    const regex = new RegExp(`^${regexPattern}$`, 'i');
+    return regex.test(key.toLowerCase());
   }
   
   /**
@@ -271,6 +344,35 @@ export class WasabiClient {
    */
   async getFileStream(key: string): Promise<Readable> {
     try {
+      console.log(`Attempting to get file stream for key: "${key}" in bucket "${this.bucket.name}"`);
+      
+      // Check if key exists first to avoid NoSuchKey errors
+      try {
+        await new Promise<void>((resolve, reject) => {
+          this.client.headObject({
+            Bucket: this.bucket.name,
+            Key: key
+          }, (err) => {
+            if (err) {
+              console.warn(`File not found check - key "${key}" does not exist:`, err.code);
+              return reject(err);
+            }
+            resolve();
+          });
+        });
+      } catch (error: any) {
+        // If the file doesn't exist, return an empty stream instead of throwing
+        if (error.code === 'NoSuchKey' || error.code === 'NotFound') {
+          console.warn(`File with key "${key}" does not exist in bucket "${this.bucket.name}". Returning empty stream.`);
+          // Create and return an empty readable stream
+          const emptyStream = new Readable();
+          emptyStream.push(null); // signal the end of the stream
+          return emptyStream;
+        }
+        // For other errors, continue to try getting the object anyway
+        console.warn(`Error checking if key exists, will try to get object anyway:`, error);
+      }
+      
       const params = {
         Bucket: this.bucket.name,
         Key: key
@@ -278,8 +380,18 @@ export class WasabiClient {
       
       const stream = this.client.getObject(params).createReadStream();
       return stream as Readable;
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error getting Wasabi file stream:", error);
+      
+      // If file doesn't exist, return an empty stream instead of throwing
+      if (error.code === 'NoSuchKey' || error.code === 'NotFound') {
+        console.warn(`File with key "${key}" does not exist in bucket "${this.bucket.name}". Returning empty stream.`);
+        // Create and return an empty readable stream
+        const emptyStream = new Readable();
+        emptyStream.push(null); // signal the end of the stream
+        return emptyStream;
+      }
+      
       throw error;
     }
   }

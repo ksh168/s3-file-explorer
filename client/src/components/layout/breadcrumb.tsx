@@ -2,6 +2,7 @@ import { HomeIcon, ChevronRightIcon, UploadIcon, FolderPlusIcon, RefreshCwIcon }
 import { Button } from "@/components/ui/button";
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
+import { useState } from "react";
 
 interface BreadcrumbItem {
   label: string;
@@ -18,6 +19,7 @@ interface BreadcrumbProps {
 
 export function Breadcrumb({ items, bucketId, onUploadClick, onNewFolderClick, onRefreshClick }: BreadcrumbProps) {
   const [, setLocation] = useLocation();
+  const [isRefreshing, setIsRefreshing] = useState(false);
   
   const handleHomeClick = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -27,6 +29,18 @@ export function Breadcrumb({ items, bucketId, onUploadClick, onNewFolderClick, o
   const handleItemClick = (e: React.MouseEvent, path: string) => {
     e.preventDefault();
     setLocation(path);
+  };
+  
+  const handleRefreshClick = () => {
+    if (onRefreshClick && !isRefreshing) {
+      setIsRefreshing(true);
+      onRefreshClick();
+      
+      // Reset refreshing state after animation completes
+      setTimeout(() => {
+        setIsRefreshing(false);
+      }, 1000);
+    }
   };
   
   return (
@@ -64,11 +78,12 @@ export function Breadcrumb({ items, bucketId, onUploadClick, onNewFolderClick, o
           <Button
             variant="outline"
             size="sm"
-            onClick={onRefreshClick}
+            onClick={handleRefreshClick}
             className="flex items-center"
             title="Refresh"
+            disabled={isRefreshing}
           >
-            <RefreshCwIcon className="h-4 w-4" />
+            <RefreshCwIcon className={cn("h-4 w-4", isRefreshing && "icon-spin")} />
           </Button>
         )}
         <Button

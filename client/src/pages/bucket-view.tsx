@@ -135,6 +135,13 @@ export default function BucketView() {
   
   const handleSearch = (query: string) => {
     setSearchQuery(query);
+    
+    // Invalidate and refetch the search query
+    queryClient.invalidateQueries({ 
+      queryKey: query 
+        ? [`/api/buckets/${bucketId}/search`, query]
+        : [`/api/buckets/${bucketId}/files`, currentPath]
+    });
   };
   
   const handleRefresh = () => {

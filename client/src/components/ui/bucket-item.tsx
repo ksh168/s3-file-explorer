@@ -12,6 +12,7 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { EditBucketModal } from "@/components/modals/edit-bucket-modal";
 
 interface BucketItemProps {
   bucket: Bucket;
@@ -21,6 +22,7 @@ interface BucketItemProps {
 
 export function BucketItem({ bucket, isActive, onSelect }: BucketItemProps) {
   const [open, setOpen] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
   const { toast } = useToast();
   
   const providerDisplayNames: Record<string, string> = {
@@ -68,45 +70,64 @@ export function BucketItem({ bucket, isActive, onSelect }: BucketItemProps) {
     }
   };
 
+  const handleEdit = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setShowEditModal(true);
+  };
+
   return (
-    <div 
-      className={cn(
-        "border-l-4 py-3 px-4 cursor-pointer",
-        isActive 
-          ? "border-primary bg-blue-50" 
-          : "border-transparent hover:bg-neutral-100"
-      )}
-      onClick={handleClick}
-    >
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className={cn(
-            "font-medium",
-            isActive ? "text-primary" : "text-neutral-700"
-          )}>{bucket.name}</h3>
-          <p className="text-xs text-neutral-500">{providerName} • {bucket.region || 'us-east-1'}</p>
-        </div>
-        <div className="flex space-x-1 bucket-dropdown-menu">
-          <DropdownMenu open={open} onOpenChange={setOpen}>
-            <DropdownMenuTrigger asChild>
-              <button 
-                className="text-neutral-400 hover:text-neutral-700"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <MoreVerticalIcon className="h-4 w-4" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem 
-                className="cursor-pointer text-red-600"
-                onClick={handleDelete}
-              >
-                Delete Bucket
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+    <>
+      <div 
+        className={cn(
+          "border-l-4 py-3 px-4 cursor-pointer",
+          isActive 
+            ? "border-primary bg-blue-50" 
+            : "border-transparent hover:bg-neutral-100"
+        )}
+        onClick={handleClick}
+      >
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className={cn(
+              "font-medium",
+              isActive ? "text-primary" : "text-neutral-700"
+            )}>{bucket.name}</h3>
+            <p className="text-xs text-neutral-500">{providerName} • {bucket.region || 'us-east-1'}</p>
+          </div>
+          <div className="flex space-x-1 bucket-dropdown-menu">
+            <DropdownMenu open={open} onOpenChange={setOpen}>
+              <DropdownMenuTrigger asChild>
+                <button 
+                  className="text-neutral-400 hover:text-neutral-700"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <MoreVerticalIcon className="h-4 w-4" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem 
+                  className="cursor-pointer"
+                  onClick={handleEdit}
+                >
+                  Edit Bucket
+                </DropdownMenuItem>
+                <DropdownMenuItem 
+                  className="cursor-pointer text-red-600"
+                  onClick={handleDelete}
+                >
+                  Delete Bucket
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
       </div>
-    </div>
+      
+      <EditBucketModal 
+        isOpen={showEditModal}
+        onOpenChange={setShowEditModal}
+        bucket={bucket}
+      />
+    </>
   );
 }

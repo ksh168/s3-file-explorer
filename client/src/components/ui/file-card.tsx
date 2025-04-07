@@ -198,6 +198,10 @@ export function FileCard({ file, bucketId, onDownload, onDelete, onRename }: Fil
                   {onRename && (
                     <DropdownMenuItem onClick={(e) => {
                       e.stopPropagation();
+                      const fileNameWithoutExt = fileName.includes('.') 
+                        ? fileName.substring(0, fileName.lastIndexOf('.'))
+                        : fileName;
+                      setNewFileName(fileNameWithoutExt);
                       setIsRenaming(true);
                     }}>
                       <EditIcon className="h-4 w-4 mr-2" />
