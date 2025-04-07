@@ -32,41 +32,12 @@ export default function BucketView() {
   let currentPath = "";
   
   if (isFolderRoute && folderParams?.['path*']) {
-    try {
-      // The path from the URL is likely to be encoded
-      let rawPath = folderParams['path*'];
-      
-      // Debug the path we're working with
-      console.log("Raw folder path from URL:", rawPath);
-      
-      // Try decoding once for URL decoding
-      let decodedPath = rawPath;
-      try {
-        if (decodedPath.includes('%')) {
-          decodedPath = decodeURIComponent(decodedPath);
-          console.log("Decoded folder path:", decodedPath);
-        }
-      } catch (decodeError) {
-        console.error("Error decoding URL path:", decodeError);
-        // Continue with the original path if there's an error
-      }
-      
-      currentPath = decodedPath;
-      
-      // Ensure path ends with a slash for S3 folder convention
-      if (!currentPath.endsWith("/")) {
-        currentPath += "/";
-      }
-      
-      console.log("Using folder path:", currentPath);
-    } catch (error) {
-      console.error("Error processing folder path:", error);
-      // If all else fails, try the raw path
-      currentPath = folderParams['path*'];
-      if (!currentPath.endsWith("/")) {
-        currentPath += "/";
-      }
+    currentPath = decodeURIComponent(folderParams['path*']);
+    // Ensure path ends with a slash
+    if (!currentPath.endsWith("/")) {
+      currentPath += "/";
     }
+    console.log("Current folder path:", currentPath);
   }
   
   const { toast } = useToast();

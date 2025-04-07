@@ -112,42 +112,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/buckets/:id/files", async (req, res) => {
     try {
       const bucketId = parseInt(req.params.id, 10);
-      let prefix = req.query.prefix as string || "";
-      
-      console.log("Received prefix from client:", prefix);
-      
-      // Handle possible URL encoding
-      if (prefix.includes('%')) {
-        try {
-          const decodedPrefix = decodeURIComponent(prefix);
-          console.log("Decoded prefix once:", decodedPrefix);
-          
-          // Check if it's still encoded after the first decode
-          if (decodedPrefix.includes('%')) {
-            const doubleDecodedPrefix = decodeURIComponent(decodedPrefix);
-            console.log("Decoded prefix twice:", doubleDecodedPrefix);
-            prefix = doubleDecodedPrefix;
-          } else {
-            prefix = decodedPrefix;
-          }
-        } catch (decodeError) {
-          console.error("Error decoding prefix:", decodeError);
-          // Continue with original prefix if decoding fails
-        }
-      }
-      
-      // Ensure folder path ends with a slash for S3
-      if (prefix && !prefix.endsWith('/')) {
-        prefix += '/';
-        console.log("Added trailing slash to prefix:", prefix);
-      }
+      const prefix = req.query.prefix as string || "";
       
       const bucket = await storage.getBucket(bucketId);
       if (!bucket) {
         return res.status(404).json({ message: "Bucket not found" });
       }
-      
-      console.log(`Listing files for bucket ${bucket.name} with prefix "${prefix}"`);
       
       let files;
       // Use the appropriate client based on the provider
@@ -159,7 +129,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         files = await s3Client.listFiles(prefix);
       }
       
-      console.log(`Found ${files.length} files/folders for prefix "${prefix}"`);
       res.json(files);
     } catch (error) {
       console.error("Error listing files:", error);
