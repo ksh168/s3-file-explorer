@@ -1,0 +1,45 @@
+{
+  "appId": "com.s3fileexplorer.app",
+  "productName": "S3 File Explorer",
+  "directories": {
+    "output": "release"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/**/*.cjs",
+    "package.json"
+  ],
+  "extraResources": [
+    {
+      "from": "generated-icon.png",
+      "to": "."
+    }
+  ],
+  "win": {
+    "target": [
+      "nsis"
+    ],
+    "icon": "generated-icon.png"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true
+  },
+  "mac": {
+    "target": [
+      "dmg"
+    ],
+    "icon": "generated-icon.png",
+    "category": "public.app-category.utilities"
+  },
+  "linux": {
+    "target": [
+      "AppImage",
+      "deb"
+    ],
+    "icon": "generated-icon.png",
+    "category": "Utility"
+  }
+} 

@@ -8,3 +8,4 @@ vite.config.ts.*
 replit.nix
 s3manager.db
 .env
+release
