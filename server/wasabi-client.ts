@@ -340,6 +340,60 @@ export class WasabiClient {
   }
   
   /**
+   * Get file metadata
+   */
+  async getFileMetadata(key: string): Promise<{ size: number }> {
+    try {
+      const params = {
+        Bucket: this.bucket.name,
+        Key: key,
+      };
+      
+      const response = await this.client.headObject(params).promise();
+      return {
+        size: response.ContentLength || 0
+      };
+    } catch (error) {
+      console.error("Error getting Wasabi file metadata:", error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get a readable stream for a file with a specified byte range
+   */
+  async getFileStreamWithRange(key: string, start: number, end: number): Promise<Readable> {
+    try {
+      console.log(`Attempting to get file stream for key: "${key}" in bucket "${this.bucket.name}" with range: bytes=${start}-${end}`);
+      
+      const params = {
+        Bucket: this.bucket.name,
+        Key: key,
+        Range: `bytes=${start}-${end}`
+      };
+      
+      const response = await this.client.getObject(params).promise();
+      
+      if (!response.Body) {
+        throw new Error("File body is empty");
+      }
+      
+      // Convert the Body to a readable stream if it's not already
+      if (Buffer.isBuffer(response.Body)) {
+        const stream = new Readable();
+        stream.push(response.Body);
+        stream.push(null);
+        return stream;
+      }
+      
+      return response.Body as Readable;
+    } catch (error: any) {
+      console.error("Error getting Wasabi file stream with range:", error);
+      throw error;
+    }
+  }
+  
+  /**
    * Get a readable stream for a file
    */
   async getFileStream(key: string): Promise<Readable> {

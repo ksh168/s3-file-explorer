@@ -351,6 +351,52 @@ export class S3Client {
   }
   
   /**
+   * Get file metadata
+   */
+  async getFileMetadata(key: string): Promise<{ size: number }> {
+    try {
+      const headCommand = new HeadObjectCommand({
+        Bucket: this.bucket.name,
+        Key: key,
+      });
+      
+      const response = await this.client.send(headCommand);
+      return {
+        size: response.ContentLength || 0
+      };
+    } catch (error) {
+      console.error("Error getting S3 file metadata:", error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get a readable stream for a file with a specified byte range
+   */
+  async getFileStreamWithRange(key: string, start: number, end: number): Promise<Readable> {
+    try {
+      console.log(`Attempting to get file stream for key: "${key}" in bucket "${this.bucket.name}" with range: bytes=${start}-${end}`);
+      
+      const command = new GetObjectCommand({
+        Bucket: this.bucket.name,
+        Key: key,
+        Range: `bytes=${start}-${end}`
+      });
+      
+      const response = await this.client.send(command);
+      
+      if (!response.Body) {
+        throw new Error("File body is empty");
+      }
+      
+      return response.Body as Readable;
+    } catch (error: any) {
+      console.error("Error getting S3 file stream with range:", error);
+      throw error;
+    }
+  }
+  
+  /**
    * Get a readable stream for a file
    */
   async getFileStream(key: string): Promise<Readable> {

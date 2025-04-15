@@ -9,6 +9,7 @@ import { z } from "zod";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import path from "path";
+import { getFileTypeFromExtension } from "../client/src/lib/file-utils";
 
 // Set up multer for file uploads
 const upload = multer({ 
@@ -340,26 +341,99 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Bucket not found" });
       }
       
-      let fileStream;
       try {
-        // Use the appropriate client based on the provider
-        if (bucket.provider === 'wasabi' || bucket.endpoint?.includes('wasabisys')) {
-          const wasabiClient = new WasabiClient(bucket);
-          fileStream = await wasabiClient.getFileStream(key);
-        } else {
-          const s3Client = new S3Client(bucket);
-          fileStream = await s3Client.getFileStream(key);
-        }
-        
-        // Get the file name from the key
+        // Get the file name and type from the key
         const fileName = key.split('/').pop() || key;
+        const extension = fileName.split('.').pop()?.toLowerCase() || '';
+        const isVideo = ['mp4', 'webm', 'ogg', 'mov', 'avi'].includes(extension);
         
-        // Set response headers
-        res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
-        res.setHeader('Content-Type', 'application/octet-stream');
+        // Check if this is a range request (for video seeking)
+        const range = req.headers.range;
         
-        // Pipe the file stream to the response
-        fileStream.pipe(res);
+        // For video files, handle range requests for seeking
+        if (isVideo && range) {
+          // Use the appropriate client based on the provider
+          let fileSize = 0;
+          let s3Client;
+          let wasabiClient;
+          
+          if (bucket.provider === 'wasabi' || bucket.endpoint?.includes('wasabisys')) {
+            wasabiClient = new WasabiClient(bucket);
+            const metadata = await wasabiClient.getFileMetadata(key);
+            fileSize = metadata.size || 0;
+          } else {
+            s3Client = new S3Client(bucket);
+            const metadata = await s3Client.getFileMetadata(key);
+            fileSize = metadata.size || 0;
+          }
+          
+          if (fileSize === 0) {
+            return res.status(404).json({ message: "File size unknown" });
+          }
+          
+          // Parse the range header
+          const parts = range.replace(/bytes=/, "").split("-");
+          const start = parseInt(parts[0], 10);
+          const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
+          const chunkSize = (end - start) + 1;
+          
+          const MAX_CHUNK_SIZE = 1 * 1024 * 1024; // 0.5MB max chunk
+          let adjustedEnd = end;
+          let adjustedChunkSize = chunkSize;
+          
+          if (chunkSize > MAX_CHUNK_SIZE) {
+            adjustedEnd = start + MAX_CHUNK_SIZE - 1;
+            adjustedChunkSize = MAX_CHUNK_SIZE;
+            console.log(`Limiting large range request to ${MAX_CHUNK_SIZE / (1024 * 1024)}MB: bytes=${start}-${adjustedEnd}/${fileSize}`);
+          }
+          
+          // Set appropriate headers for range response
+          res.status(206);
+          res.setHeader('Content-Range', `bytes ${start}-${adjustedEnd}/${fileSize}`);
+          res.setHeader('Accept-Ranges', 'bytes');
+          res.setHeader('Content-Length', adjustedChunkSize);
+          res.setHeader('Content-Type', getFileTypeFromExtension(fileName));
+          
+          // Get the file stream with range
+          let fileStream;
+          if (bucket.provider === 'wasabi' || bucket.endpoint?.includes('wasabisys')) {
+            fileStream = await wasabiClient?.getFileStreamWithRange(key, start, adjustedEnd);
+          } else {
+            fileStream = await s3Client?.getFileStreamWithRange(key, start, adjustedEnd);
+          }
+          
+          // Pipe the file stream to the response
+          fileStream.pipe(res);
+        } else {
+          // Regular file download without ranges
+          let fileStream;
+          // Use the appropriate client based on the provider
+          if (bucket.provider === 'wasabi' || bucket.endpoint?.includes('wasabisys')) {
+            const wasabiClient = new WasabiClient(bucket);
+            fileStream = await wasabiClient.getFileStream(key);
+          } else {
+            const s3Client = new S3Client(bucket);
+            fileStream = await s3Client.getFileStream(key);
+          }
+          
+          // Set appropriate content type
+          const contentType = isVideo 
+            ? getFileTypeFromExtension(fileName) 
+            : 'application/octet-stream';
+          
+          // For videos, don't set as attachment to allow inline playing
+          if (isVideo) {
+            res.setHeader('Content-Type', contentType);
+            res.setHeader('Accept-Ranges', 'bytes');
+          } else {
+            // For non-videos, set as attachment
+            res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+            res.setHeader('Content-Type', contentType);
+          }
+          
+          // Pipe the file stream to the response
+          fileStream.pipe(res);
+        }
       } catch (streamError) {
         console.error("Error getting file stream:", streamError);
         return res.status(404).json({ 
